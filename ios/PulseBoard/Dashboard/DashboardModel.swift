@@ -3,15 +3,6 @@ import Observation
 import PulseCore
 import PulseKit
 
-extension DayKey {
-    func date(_ calendar: Calendar = .pulse(), hour: Int? = nil) -> Date {
-        let s = start(in: calendar)
-        guard let hour else { return s }
-        return calendar.date(byAdding: .hour, value: hour, to: s) ?? s
-    }
-    static func today(_ calendar: Calendar = .pulse()) -> DayKey { DayKey(Date(), calendar: calendar) }
-}
-
 /// Loads everything the Today grid needs from the local cache in one pass.
 @MainActor
 @Observable

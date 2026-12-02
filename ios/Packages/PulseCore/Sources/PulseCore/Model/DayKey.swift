@@ -95,6 +95,17 @@ public struct DayKey: Hashable, Comparable, Codable, Sendable, CustomStringConve
     }
 }
 
+public extension DayKey {
+    /// Start of the day (optionally + hours) as a Date.
+    func date(_ calendar: Calendar = .pulse(), hour: Int? = nil) -> Date {
+        let s = start(in: calendar)
+        guard let hour else { return s }
+        return calendar.date(byAdding: .hour, value: hour, to: s) ?? s
+    }
+
+    static func today(_ calendar: Calendar = .pulse()) -> DayKey { DayKey(Date(), calendar: calendar) }
+}
+
 public extension Calendar {
     /// Gregorian calendar fixed to a time zone (default: current).
     static func pulse(_ tz: TimeZone = .current) -> Calendar {
