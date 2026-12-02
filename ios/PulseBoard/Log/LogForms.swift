@@ -73,7 +73,7 @@ struct WaterLogView: View {
                     ForEach(presets, id: \.self) { p in
                         Button("\(Int(p)) \(u.volumeUnit)") { amount = p }
                             .buttonStyle(.bordered)
-                            .tint(amount == p ? Theme.skyBlue : .secondary)
+                            .tint(amount == p ? Theme.skyBlue : Color.secondary)
                     }
                 }
             }

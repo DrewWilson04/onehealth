@@ -159,7 +159,7 @@ struct ChallengeDetailView: View {
                 ForEach(board) { e in
                     HStack {
                         Text("\(e.rank)").font(.headline.monospacedDigit()).frame(width: 32)
-                        Image(systemName: e.symbol).foregroundStyle(e.isCurrentUser ? Theme.orange : .secondary)
+                        Image(systemName: e.symbol).foregroundStyle(e.isCurrentUser ? Theme.orange : Color.secondary)
                         Text(e.displayName).fontWeight(e.isCurrentUser ? .bold : .regular)
                         Spacer()
                         Text(scoreText(e.score)).monospacedDigit()

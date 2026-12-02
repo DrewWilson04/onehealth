@@ -66,7 +66,7 @@ struct MetricCardView: View {
             Label("\(pct >= 0 ? "+" : "")\(pct.formatted(.percent.precision(.fractionLength(0)))) vs last week",
                   systemImage: pct >= 0 ? "arrow.up.right" : "arrow.down.right")
                 .font(.caption)
-                .foregroundStyle(dir > 0 ? Theme.bluishGreen : (dir < 0 ? Theme.vermillion : .secondary))
+                .foregroundStyle(dir > 0 ? Theme.bluishGreen : (dir < 0 ? Theme.vermillion : Color.secondary))
         }
     }
 

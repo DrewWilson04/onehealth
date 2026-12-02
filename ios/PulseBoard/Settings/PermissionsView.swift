@@ -34,9 +34,7 @@ struct PermissionsView: View {
 
                 Section("Write access (for logging)") {
                     ForEach(summary.metrics.filter { $0.write != .unavailable }, id: \.metric) { m in
-                        LabeledContent(MetricRegistry.type(m.metric)?.displayName ?? m.metric.rawValue) {
-                            Text(label(m.write)).foregroundStyle(m.write == .granted ? Theme.bluishGreen : .secondary)
-                        }
+                        WriteAccessRow(access: m)
                     }
                 }
 
@@ -61,13 +59,24 @@ struct PermissionsView: View {
         .task { summary = await services.provider.accessSummary() }
     }
 
-    private func label(_ s: AccessState) -> String {
+    static func label(_ s: AccessState) -> String {
         switch s {
         case .granted: return "Allowed"
         case .denied: return "Not allowed"
         case .notRequested: return "Not asked"
         case .unknown: return "Unknown"
         case .unavailable: return "—"
+        }
+    }
+}
+
+private struct WriteAccessRow: View {
+    let access: MetricAccess
+    var body: some View {
+        let name: String = MetricRegistry.type(access.metric)?.displayName ?? access.metric.rawValue
+        let color: Color = access.write == .granted ? Theme.bluishGreen : Color.secondary
+        LabeledContent(name) {
+            Text(PermissionsView.label(access.write)).foregroundStyle(color)
         }
     }
 }

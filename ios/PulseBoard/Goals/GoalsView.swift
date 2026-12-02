@@ -53,7 +53,7 @@ struct GoalRow: View {
             VStack {
                 Label("\(row.streak.current)", systemImage: "flame.fill")
                     .font(.headline.monospacedDigit())
-                    .foregroundStyle(row.streak.current > 0 ? Theme.orange : .secondary)
+                    .foregroundStyle(row.streak.current > 0 ? Theme.orange : Color.secondary)
                 Text("best \(row.streak.longest)").font(.caption2).foregroundStyle(.secondary)
             }
         }

@@ -117,7 +117,7 @@ struct PaywallView: View {
                 }
                 Spacer()
                 Image(systemName: selected == p.id ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(selected == p.id ? Theme.blue : .secondary)
+                    .foregroundStyle(selected == p.id ? Theme.blue : Color.secondary)
             }
             .padding()
             .background(RoundedRectangle(cornerRadius: 14).strokeBorder(selected == p.id ? Theme.blue : Color.secondary.opacity(0.3), lineWidth: 2))

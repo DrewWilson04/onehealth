@@ -220,7 +220,7 @@ struct ComparisonRow: View {
                 if let pct = comparison.percentChange {
                     Text("\(pct >= 0 ? "▲" : "▼") \(abs(pct).formatted(.percent.precision(.fractionLength(0))))")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(dir > 0 ? Theme.bluishGreen : (dir < 0 ? Theme.vermillion : .secondary))
+                        .foregroundStyle(dir > 0 ? Theme.bluishGreen : (dir < 0 ? Theme.vermillion : Color.secondary))
                 }
             }
         } label: {
