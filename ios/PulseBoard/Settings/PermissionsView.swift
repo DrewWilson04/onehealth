@@ -12,8 +12,8 @@ struct PermissionsView: View {
 
     var body: some View {
         List {
-            if let summary {
-                let limited = summary.limitedSections()
+            if let current = summary {
+                let limited = current.limitedSections()
                 Section {
                     if limited.isEmpty {
                         Label("All dashboard sections have data.", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.bluishGreen)
@@ -33,7 +33,7 @@ struct PermissionsView: View {
                 }
 
                 Section("Write access (for logging)") {
-                    ForEach(summary.metrics.filter { $0.write != .unavailable }, id: \.metric) { m in
+                    ForEach(current.metrics.filter { $0.write != .unavailable }, id: \.metric) { m in
                         WriteAccessRow(access: m)
                     }
                 }
