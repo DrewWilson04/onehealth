@@ -81,7 +81,7 @@ public actor IngestionEngine {
         let recentStart = calendar.date(byAdding: .day, value: -Self.recentWindowDays, to: calendar.startOfDay(for: now))!
         for m in metrics {
             if Task.isCancelled { return await setPhase(.paused) }
-            let state = (try? await store.syncState(m.id)) ?? (nil, nil, false)
+            let state = (try? await store.syncState(m.id)) ?? (anchor: nil, backfilledFrom: nil, complete: false)
             if state.complete || state.backfilledFrom != nil { continue }
             guard let first = oldest[m.id] else {
                 try? await store.updateSyncState(m.id, backfilledFrom: .some(now), complete: true)
@@ -106,7 +106,7 @@ public actor IngestionEngine {
             for m in metrics {
                 if Task.isCancelled { return await setPhase(.paused) }
                 guard let first = oldest[m.id] else { continue }
-                let state = (try? await store.syncState(m.id)) ?? (nil, nil, false)
+                let state = (try? await store.syncState(m.id)) ?? (anchor: nil, backfilledFrom: nil, complete: false)
                 if state.complete { continue }
                 let end = state.backfilledFrom ?? now
                 if end <= first {
@@ -341,7 +341,7 @@ public actor IngestionEngine {
         var minDate = now
         for m in metrics {
             guard let first = oldest[m.id] else { continue }
-            let state = (try? await store.syncState(m.id)) ?? (nil, nil, false)
+            let state = (try? await store.syncState(m.id)) ?? (anchor: nil, backfilledFrom: nil, complete: false)
             let span = max(1, now.timeIntervalSince(first))
             let from = state.backfilledFrom ?? now
             minDate = min(minDate, from)
