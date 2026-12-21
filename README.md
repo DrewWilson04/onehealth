@@ -113,7 +113,7 @@ All gating goes through `EntitlementService` (PulseCore) and is implemented by `
    - Subscriptions in TestFlight use the sandbox and are free.
    - Renewals are accelerated: a 1-month period lasts about 5 minutes.
 
-Before submitting to the **App Store**, set `CHALLENGES_PREVIEW = NO` in `Config/Release.xcconfig`. Mock challenge participants are for TestFlight only.
+Before submitting to the **App Store**, read the note on friend competitions under *Deviations* (App Review 5.1.3).
 
 ---
 
@@ -161,7 +161,11 @@ CI runs both suites (`.github/workflows/pulsecore.yml` and `web.yml`). The share
 6. **CloudKit stores non-health configuration only.** Goals and saved meal templates are a gray area under 5.1.3. They sync by default; set `SettingsSync.syncGoals` / `.syncMealTemplates` to `false` to keep them local-only.
 7. **Watch complications** use WidgetKit, because ClockKit is deprecated. There are no AI insights on the watch, since Foundation Models isn't available on watchOS.
 8. **Widgets** read a snapshot that the app writes to the App Group container. Widgets can't reliably query HealthKit, especially when the device is locked.
-9. **Mock challenge participants** are labeled as a preview and gated by `CHALLENGES_PREVIEW`. Set it to `NO` in `Release.xcconfig` for the App Store build (App Review 2.1 / 2.3).
-10. **Intro offers are one per subscription group.** A user who uses the Monthly trial won't get a second trial on Yearly.
-11. **Web dedup** uses its own source order. `export.xml` has no Apple Health priority applied, so totals can differ slightly from the Health app.
-12. **Web unzip** uses a custom ZIP64 reader plus native `DecompressionStream`, streaming in a Web Worker.
+9. **Friend competitions use CloudKit sharing**, not a server. Each competition is an iCloud record zone shared by invite link. Only a display name and one daily total per person are shared.
+   - These totals are derived from health data and stored in iCloud, which App Review guideline 5.1.3(ii) may reject. This is fine for TestFlight with friends.
+   - Before an App Store release, either accept that review risk or swap `FriendsService` for a server-backed implementation. The UI wouldn't change.
+   - Deploy the CloudKit schema (`Competition` and `Score` record types) to Production before TestFlight.
+10. **Everything is unlocked.** `Feature.proGatingEnabled = false` (PulseCore) makes every feature free and hides the paywall. The StoreKit code is dormant; set the flag to `true` to bring subscriptions back.
+11. **Intro offers are one per subscription group.** A user who uses the Monthly trial won't get a second trial on Yearly.
+12. **Web dedup** uses its own source order. `export.xml` has no Apple Health priority applied, so totals can differ slightly from the Health app.
+13. **Web unzip** uses a custom ZIP64 reader plus native `DecompressionStream`, streaming in a Web Worker.

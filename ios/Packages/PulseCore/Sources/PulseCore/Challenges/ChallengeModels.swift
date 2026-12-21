@@ -16,13 +16,51 @@ public enum ChallengeKind: String, Codable, Sendable, CaseIterable {
 /// competition-eligible (measured, non-manual, non-estimated) data.
 public enum ChallengeMetric: String, Codable, Sendable, CaseIterable {
     case activityScore, steps, activeMinutes, workoutMinutes, sleepTarget
+    case activeEnergy, distance, flightsClimbed
+
+    /// What friends can compete on (activity totals only).
+    public static let friendOptions: [ChallengeMetric] = [.steps, .activeMinutes, .workoutMinutes, .activeEnergy, .distance, .flightsClimbed]
+
     public var title: String {
         switch self {
         case .activityScore: return "Activity Score"
         case .steps: return "Steps"
-        case .activeMinutes: return "Active minutes"
-        case .workoutMinutes: return "Workout minutes"
+        case .activeMinutes: return "Exercise minutes"
+        case .workoutMinutes: return "Workout time"
         case .sleepTarget: return "Nights of 7–9 h sleep"
+        case .activeEnergy: return "Active calories"
+        case .distance: return "Walking + running distance"
+        case .flightsClimbed: return "Flights climbed"
+        }
+    }
+
+    /// Unit shown next to values and targets.
+    public var unitLabel: String {
+        switch self {
+        case .activityScore: return "pts"
+        case .steps: return "steps"
+        case .activeMinutes, .workoutMinutes: return "min"
+        case .sleepTarget: return "nights"
+        case .activeEnergy: return "kcal"
+        case .distance: return "km"
+        case .flightsClimbed: return "flights"
+        }
+    }
+
+    /// Converts a value typed by the user (km for distance) to stored units (m).
+    public func fromDisplay(_ v: Double) -> Double { self == .distance ? v * 1000 : v }
+    public func toDisplay(_ v: Double) -> Double { self == .distance ? v / 1000 : v }
+
+    public var symbol: String {
+        switch self {
+        case .activityScore: return "gauge.with.dots.needle.67percent"
+        case .steps: return "figure.walk"
+        case .activeMinutes: return "figure.run"
+        case .workoutMinutes: return "dumbbell.fill"
+        case .sleepTarget: return "bed.double.fill"
+        case .activeEnergy: return "flame.fill"
+        case .distance: return "map"
+        case .flightsClimbed: return "figure.stairs"
         }
     }
 
@@ -33,18 +71,48 @@ public enum ChallengeMetric: String, Codable, Sendable, CaseIterable {
         case .activeMinutes: return max(i.exerciseMinutes ?? 0, (2...5).reduce(0.0) { $0 + (i.zoneMinutes[$1] ?? 0) })
         case .workoutMinutes: return i.workoutMinutes ?? 0
         case .sleepTarget: return (i.sleepMinutes.map { $0 >= 420 && $0 <= 540 } ?? false) ? 1 : 0
+        case .activeEnergy: return i.activeEnergy ?? 0
+        case .distance: return i.distanceMeters ?? 0
+        case .flightsClimbed: return i.flightsClimbed ?? 0
         }
     }
 }
 
 public struct ChallengeRules: Codable, Sendable, Hashable {
-    public enum Aggregation: String, Codable, Sendable, CaseIterable { case total, dailyAverage, bestDay }
+    /// How the winner is decided.
+    public enum Aggregation: String, Codable, Sendable, CaseIterable {
+        /// Highest total by the end date.
+        case total
+        /// Highest average per day (days with data) by the end date.
+        case dailyAverage
+        /// Highest single day.
+        case bestDay
+        /// First to reach `target` (cumulative) wins.
+        case raceToTarget
+        /// Most days at or above the daily goal `target`.
+        case daysMeetingGoal
+
+        public var title: String {
+            switch self {
+            case .total: return "Most total"
+            case .dailyAverage: return "Best daily average"
+            case .bestDay: return "Best single day"
+            case .raceToTarget: return "First to reach a target"
+            case .daysMeetingGoal: return "Most days hitting a goal"
+            }
+        }
+
+        public var needsTarget: Bool { self == .raceToTarget || self == .daysMeetingGoal }
+    }
     public var aggregation: Aggregation
     /// Optional per-day cap (e.g. max 20 000 steps/day counts).
     public var dailyCap: Double?
-    public init(aggregation: Aggregation = .total, dailyCap: Double? = nil) {
+    /// Race: cumulative target. Days-meeting-goal: the daily goal.
+    public var target: Double?
+    public init(aggregation: Aggregation = .total, dailyCap: Double? = nil, target: Double? = nil) {
         self.aggregation = aggregation
         self.dailyCap = dailyCap
+        self.target = target
     }
 }
 
@@ -130,10 +198,26 @@ public enum ChallengeScoring {
             return challenge.rules.dailyCap.map { min(v, $0) } ?? v
         }
         switch challenge.rules.aggregation {
-        case .total: return vals.reduce(0, +)
+        case .total, .raceToTarget: return vals.reduce(0, +)
         case .dailyAverage: return vals.isEmpty ? 0 : vals.reduce(0, +) / Double(vals.count)
         case .bestDay: return vals.max() ?? 0
+        case .daysMeetingGoal:
+            guard let goal = challenge.rules.target else { return 0 }
+            return Double(vals.filter { $0 >= goal }.count)
         }
+    }
+
+    /// Race: the day a participant's running total first reached the target.
+    public static func reachedTargetOn(_ challenge: Challenge, daily: [DayKey: Double], through today: DayKey) -> DayKey? {
+        guard challenge.rules.aggregation == .raceToTarget, let target = challenge.rules.target else { return nil }
+        let end = min(today, challenge.end)
+        guard challenge.start <= end else { return nil }
+        var sum = 0.0
+        for d in DayKey.range(challenge.start, through: end) {
+            if let v = daily[d] { sum += challenge.rules.dailyCap.map { min(v, $0) } ?? v }
+            if sum >= target { return d }
+        }
+        return nil
     }
 
     public static func rank(_ entries: [(id: String, name: String, symbol: String, score: Double, me: Bool, sample: Bool)]) -> [LeaderboardEntry] {

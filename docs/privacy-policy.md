@@ -12,7 +12,7 @@
   - Your Apple Health export is processed entirely in your browser and stored in that browser's IndexedDB.
   - It is never uploaded, and you can delete it at any time in Settings.
 - **No tracking.** No analytics, advertising or third-party SDKs.
-- **Challenges (preview).** If you opt in for a specific challenge, only one aggregated daily score would be shared, never raw health data. Local challenges use your city or region only.
+- **Friend competitions.** When you create or join one, your chosen display name and one daily total for that competition's metric (for example, steps) are shared with the people in it, through Apple's iCloud sharing. Raw health data is never shared. Leaving a competition stops sharing.
 - **AI insights** run on-device using Apple Intelligence. No data leaves your device.
 - **Deleting your data.** Delete the app, or use "Delete all data" on the web. Your Apple Health data itself is managed in the Health app.
 

@@ -11,14 +11,22 @@ public struct ActivityInputs: Codable, Sendable, Hashable {
     /// Recorded workout duration (minutes), for devices without HR.
     public var workoutMinutes: Double?
     public var sleepMinutes: Double?
+    /// Active calories (kcal), walking + running distance (m), flights climbed.
+    public var activeEnergy: Double?
+    public var distanceMeters: Double?
+    public var flightsClimbed: Double?
 
     public init(steps: Double? = nil, exerciseMinutes: Double? = nil, zoneMinutes: [Int: Double] = [:],
-                workoutMinutes: Double? = nil, sleepMinutes: Double? = nil) {
+                workoutMinutes: Double? = nil, sleepMinutes: Double? = nil, activeEnergy: Double? = nil,
+                distanceMeters: Double? = nil, flightsClimbed: Double? = nil) {
         self.steps = steps
         self.exerciseMinutes = exerciseMinutes
         self.zoneMinutes = zoneMinutes
         self.workoutMinutes = workoutMinutes
         self.sleepMinutes = sleepMinutes
+        self.activeEnergy = activeEnergy
+        self.distanceMeters = distanceMeters
+        self.flightsClimbed = flightsClimbed
     }
 
     /// Builds inputs from normalized samples, dropping manual/estimated ones.
@@ -34,7 +42,8 @@ public struct ActivityInputs: Codable, Sendable, Hashable {
         let night = nights.first { $0.day == day && !$0.isEstimated && !$0.segments.contains(where: \.isManual) }
         return ActivityInputs(steps: total(.steps), exerciseMinutes: total(.exerciseTime), zoneMinutes: zoneMinutes,
                               workoutMinutes: workouts.isEmpty ? nil : workouts.reduce(0) { $0 + $1.value },
-                              sleepMinutes: night?.asleepMinutes)
+                              sleepMinutes: night?.asleepMinutes, activeEnergy: total(.activeEnergy),
+                              distanceMeters: total(.distanceWalkingRunning), flightsClimbed: total(.flightsClimbed))
     }
 }
 

@@ -24,7 +24,7 @@ final class AppServices {
     let insights: InsightsService
     let phraser = InsightPhraser()
     let ai = AIAvailability()
-    let challenges: MockChallengeService
+    let friends: FriendsService
     let challengeData: ChallengeDataSource
     let calendar: Calendar
     /// Today's scores (observed by the dashboard).
@@ -52,18 +52,8 @@ final class AppServices {
         scoreService = ScoreService(provider: provider, store: store, calendar: calendar)
         insights = InsightsService(store: store, scores: scoreService, calendar: calendar)
         challengeData = ChallengeDataSource(provider: provider, store: store, calendar: calendar)
-        // Challenge configs (memberships, custom challenges) sync as settings;
-        // submitted scores are never persisted to iCloud.
-        // TODO(server-sync): replace MockChallengeService with ServerChallengeService.
-        var mockState = settingsStore.challengeConfig(MockChallengeService.State.self, id: "state") ?? .init()
-        mockState.submitted = []
-        let cal = calendar
-        let settingsRef = settingsStore
-        challenges = MockChallengeService(state: mockState, today: { DayKey(Date(), calendar: cal) }, persist: { state in
-            var s = state
-            s.submitted = []
-            Task { @MainActor in settingsRef.saveChallengeConfig(s, id: "state") }
-        })
+        // Friend competitions via CloudKit sharing (see FriendsService).
+        friends = FriendsService(containerID: PulseKitConfig.iCloudContainer)
 
         let settings = self.settings
         let ingestion = self.ingestion
@@ -134,20 +124,28 @@ final class AppServices {
             return WidgetSnapshot.Score(kind: k.rawValue, value: r.value, label: r.label, isEstimated: r.isEstimated)
         }
         await challengeData.invalidate(days)
-        await WidgetSnapshotWriter.write(services: self, scores: widgetScores, challenge: await topChallengeStanding())
+        await syncFriendScores()
+        await WidgetSnapshotWriter.write(services: self, scores: widgetScores, challenge: topChallengeStanding())
     }
 
-    /// Best-ranked joined, active challenge (for widgets and the watch).
-    func topChallengeStanding() async -> WidgetSnapshot.ChallengeStanding? {
+    /// Uploads this device's daily values for active friend competitions
+    /// (computed on-device; manual and estimated data excluded).
+    func syncFriendScores(force: Bool = false) async {
+        let data = challengeData
+        await friends.syncMyScores(today: DayKey.today(calendar), force: force) { challenge, days in
+            await data.dailyValues(challenge, today: DayKey.today(), days: days)
+        }
+    }
+
+    /// Best-ranked active friend competition (for widgets and the watch).
+    func topChallengeStanding() -> WidgetSnapshot.ChallengeStanding? {
         let today = DayKey.today(calendar)
-        guard let joined = try? await challenges.joined() else { return nil }
         var best: WidgetSnapshot.ChallengeStanding?
-        for c in joined where c.isActive(on: today) {
-            let daily = await challengeData.dailyValues(c, today: today)
-            guard let lb = try? await challenges.leaderboard(for: c, myDaily: daily, today: today),
-                  let me = lb.first(where: \.isCurrentUser) else { continue }
+        for comp in friends.competitions where comp.isActive(on: today) {
+            let st = friends.standings(comp, today: today)
+            guard st.count > 1, let me = st.first(where: \.isMe) else { continue }
             if best == nil || me.rank < best!.rank {
-                best = .init(title: c.title, rank: me.rank, participants: lb.count, score: me.score)
+                best = .init(title: comp.challenge.title, rank: me.rank, participants: st.count, score: me.score)
             }
         }
         return best

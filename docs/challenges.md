@@ -61,3 +61,39 @@ These are **never counted**:
   - Declare `NSPrivacyCollectedDataTypeFitness` in `PrivacyInfo.xcprivacy`.
   - Update the App Privacy answers and the privacy policy.
   - Set `CHALLENGES_PREVIEW = NO` for the App Store if the server isn't ready (App Review 2.1 / 2.3).
+
+## Friend competitions (built)
+
+The **Friends** tab replaces the sample-participant preview. It's built on CloudKit sharing, so there's no server of our own:
+- **Model:** `FriendsService` (PulseKit), with scoring in `FriendLeaderboard` (PulseCore, tested).
+- **Storage:** each competition is a record zone in its creator's private iCloud database. The zone is shared zone-wide with `publicPermission = .readWrite`, so anyone with the invite link can join.
+- **Joining:** iOS delivers the invite to `SceneDelegate`, which calls `CKContainer.accept`. The Info.plist sets `CKSharingSupported = true`.
+- **Records:**
+  - `Competition`: id, title, metric, start, end, win rule, target, daily cap, creator name.
+  - `Score`: one per participant per day, holding participant ID, display name, day, value and updated time.
+- **Uploads:** each phone uploads its own values for the last 7 days of the competition (late watch syncs still count). It runs on opening the tab, on pull-to-refresh, and after data changes, at most every 15 minutes.
+  - Values come from `ChallengeDataSource`: HealthKit totals with `HKWasUserEntered` samples excluded, no estimated values, plus the plausibility check.
+
+**Metrics:**
+- steps
+- exercise minutes, the higher of Apple Exercise minutes and HR-zone 2–5 minutes, so non-Apple wearables can compete
+- workout time
+- active calories
+- walking + running distance
+- flights climbed
+
+**How someone wins** (chosen by the creator):
+
+| Rule | Score | Winner |
+|---|---|---|
+| Most total | Sum of daily values | Highest at the end date |
+| Best daily average | Mean of days with data | Highest at the end date |
+| Best single day | Highest day | Highest at the end date |
+| First to reach a target | Running total | First to reach the target, by day. The competition ends there. |
+| Most days hitting a goal | Days with value ≥ the daily goal | Most days at the end date |
+
+Ties share a rank, and finished competitions show the winner (or tied winners).
+
+**Privacy:** only the display name and one number per day are shared, with the people in that competition. The owner can end a competition, which deletes the zone for everyone. A participant can leave, which removes the shared zone from their account.
+
+**App Review:** these daily totals are derived from health data and stored in iCloud, so guideline 5.1.3(ii) is a rejection risk for the App Store. They're acceptable for TestFlight with friends. `FriendsService` is the only thing that would change if they move to a server.

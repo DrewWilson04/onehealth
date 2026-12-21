@@ -59,7 +59,16 @@ final class ManualEntryTests: XCTestCase {
 }
 
 final class EntitlementTests: XCTestCase {
+    func testEverythingUnlockedByDefault() { MainActor.assumeIsolated {
+        XCTAssertFalse(Feature.proGatingEnabled, "all features are free in this phase")
+        let free = StaticEntitlements(isPro: false)
+        for f in Feature.allCases { XCTAssertTrue(free.isEnabled(f), "\(f) should be unlocked") }
+    } }
+
     func testFreeVsProMatchesSpec() { MainActor.assumeIsolated {
+        let saved = Feature.proGatingEnabled
+        Feature.proGatingEnabled = true
+        defer { Feature.proGatingEnabled = saved }
         let free = StaticEntitlements(isPro: false)
         for f in [Feature.coreDashboard, .trends30Days, .basicGoals, .streaks, .manualLogging, .readinessScore, .sleepScore, .joinChallenges] {
             XCTAssertTrue(free.isEnabled(f), "\(f) is free")

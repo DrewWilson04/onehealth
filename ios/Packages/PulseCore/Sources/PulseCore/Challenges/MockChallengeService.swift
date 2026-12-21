@@ -127,6 +127,9 @@ public actor MockChallengeService: ChallengeService, LeaderboardService {
         case .activeMinutes: perDayTypical = 40
         case .workoutMinutes: perDayTypical = 35
         case .sleepTarget: perDayTypical = 0.6
+        case .activeEnergy: perDayTypical = 450
+        case .distance: perDayTypical = 6500
+        case .flightsClimbed: perDayTypical = 10
         }
         return (0..<max(0, count)).map { i in
             let skill = 0.55 + next() * 0.9  // 0.55–1.45 × typical
@@ -134,8 +137,9 @@ public actor MockChallengeService: ChallengeService, LeaderboardService {
             if let cap = c.rules.dailyCap { daily = min(daily, cap) }
             let score: Double
             switch c.rules.aggregation {
-            case .total: score = c.metric == .sleepTarget ? (days * min(1, skill * 0.7)).rounded() : (daily * days).rounded()
+            case .total, .raceToTarget: score = c.metric == .sleepTarget ? (days * min(1, skill * 0.7)).rounded() : (daily * days).rounded()
             case .dailyAverage, .bestDay: score = (daily * 10).rounded() / 10
+            case .daysMeetingGoal: score = (days * min(1, skill * 0.7)).rounded()
             }
             return ("sample-\(i)", "\(names[i % names.count]) (sample)", symbols[i % symbols.count], score)
         }

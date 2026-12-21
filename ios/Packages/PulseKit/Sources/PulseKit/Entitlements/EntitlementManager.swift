@@ -112,5 +112,5 @@ public final class EntitlementManager: EntitlementService {
         return await sub.isEligibleForIntroOffer
     }
 
-    public func isEnabled(_ feature: Feature) -> Bool { !feature.isPro || isPro }
+    public func isEnabled(_ feature: Feature) -> Bool { !Feature.proGatingEnabled || !feature.isPro || isPro }
 }

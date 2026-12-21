@@ -9,7 +9,7 @@ public protocol EntitlementService: AnyObject {
 }
 
 public extension EntitlementService {
-    func isEnabled(_ feature: Feature) -> Bool { !feature.isPro || isPro }
+    func isEnabled(_ feature: Feature) -> Bool { !Feature.proGatingEnabled || !feature.isPro || isPro }
 }
 
 @MainActor

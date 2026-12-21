@@ -85,6 +85,7 @@ struct OnboardingView: View {
                        subtitle: "Nothing is uploaded to us — there is no \(PulseKitConfig.appName) server.") {
             Label("Food, water, workouts and weight you log are saved to Apple Health, which syncs them across your iPhone, iPad and Apple Watch.", systemImage: "heart.fill")
             Label("Only settings, goals, layouts and saved meals sync through your private iCloud.", systemImage: "icloud")
+            Label("Friend competitions share just one daily total (like steps) with the people in them.", systemImage: "person.2")
             Label("Custom metrics stay on this device only.", systemImage: "iphone")
             Label("Health data is never sold, shared or used for ads.", systemImage: "hand.raised.fill")
         }

@@ -11,9 +11,11 @@ struct SettingsView: View {
 
     var body: some View {
         List {
-            Section {
-                NavigationLink { SubscriptionSettingsView() } label: {
-                    Label(entitlements.isPro ? "\(PulseKitConfig.appName) Pro" : "Upgrade to Pro", systemImage: "star.circle.fill")
+            if Feature.proGatingEnabled {
+                Section {
+                    NavigationLink { SubscriptionSettingsView() } label: {
+                        Label(entitlements.isPro ? "\(PulseKitConfig.appName) Pro" : "Upgrade to Pro", systemImage: "star.circle.fill")
+                    }
                 }
             }
 
@@ -114,7 +116,7 @@ enum PrivacyPolicy {
         • Non-health settings (goals, dashboard layout, saved meals, preferred sources, challenge configuration) sync through your private iCloud database. We cannot access it.
         • Custom metrics stay on this device.
         • No analytics, advertising or third-party SDKs are included.
-        • Challenges (preview): when you opt in for a specific challenge, only an aggregated daily score is shared — never raw health data. Location for local challenges is limited to city/region.
+        • Friend competitions: when you create or join one, your chosen display name and one daily total for that competition's metric (e.g. steps) are shared with the people in it through Apple's iCloud sharing. Raw health data is never shared. Leaving a competition stops sharing.
         • You can delete all local data by deleting the app. Apple Health data is managed in the Health app.
 
         Contact: privacy@example.com

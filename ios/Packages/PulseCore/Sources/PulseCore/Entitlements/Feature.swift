@@ -12,6 +12,11 @@ public enum Feature: String, CaseIterable, Sendable, Codable {
                                                     .readinessScore, .sleepScore, .joinChallenges]
     public var isPro: Bool { !Self.freeFeatures.contains(self) }
 
+    /// Master switch for Pro gating. `false` = every feature is free and the
+    /// paywall / "Upgrade" entry points are hidden. The StoreKit code stays in
+    /// place (dormant) so subscriptions can be turned back on by flipping this.
+    nonisolated(unsafe) public static var proGatingEnabled = false
+
     public var title: String {
         switch self {
         case .coreDashboard: return "Dashboard"

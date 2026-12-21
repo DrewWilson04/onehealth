@@ -83,8 +83,7 @@ targets:
           - $(BUNDLE_ID_PREFIX).pulseboard.refresh
         NSHealthShareUsageDescription: "$(APP_NAME) reads your Apple Health data (activity, workouts, sleep, heart, vitals, body and nutrition) to build your dashboard, trends and scores. Your health data stays on your devices and is never uploaded, sold or used for advertising."
         NSHealthUpdateUsageDescription: "$(APP_NAME) saves the food, water, workouts, weight and other entries you log to Apple Health so they appear on your other devices and in other apps you choose."
-        NSLocationWhenInUseUsageDescription: "$(APP_NAME) uses your approximate location (city or region only) to show local challenges. Precise location is never used or shared."
-        NSLocationDefaultAccuracyReduced: true
+        CKSharingSupported: true
         PBBundleIdPrefix: $(BUNDLE_ID_PREFIX)
         PBAppGroup: $(APP_GROUP)
         PBICloudContainer: $(ICLOUD_CONTAINER)

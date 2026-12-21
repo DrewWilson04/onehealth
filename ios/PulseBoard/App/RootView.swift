@@ -3,7 +3,7 @@ import PulseCore
 import PulseKit
 
 enum AppTab: Hashable {
-    case today, trends, log, insights, challenges, settings
+    case today, trends, log, insights, friends, settings
 }
 
 struct RootView: View {
@@ -40,8 +40,8 @@ struct RootView: View {
                     NavigationStack { InsightsView() }
                 }
             }
-            Tab("Challenges", systemImage: "trophy.fill", value: AppTab.challenges) {
-                NavigationStack { ChallengesHomeView() }
+            Tab("Friends", systemImage: "person.2.fill", value: AppTab.friends) {
+                NavigationStack { FriendsHomeView() }
             }
             Tab("Settings", systemImage: "gearshape.fill", value: AppTab.settings) {
                 NavigationStack { SettingsView() }
