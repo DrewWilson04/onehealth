@@ -76,7 +76,9 @@ struct DemoScreen: ViewModifier {
         content
             .task {
                 try? await Task.sleep(for: .seconds(5))
-                name = UserDefaults.standard.string(forKey: "demoScreen")
+                let wanted = UserDefaults.standard.string(forKey: "demoScreen")
+                if wanted == "collapsed" { UserDefaults.standard.set(false, forKey: "section.app") }
+                name = wanted
             }
             .fullScreenCover(isPresented: Binding(get: { name != nil }, set: { if !$0 { name = nil } })) { screen }
     }
@@ -85,6 +87,14 @@ struct DemoScreen: ViewModifier {
         let workouts = GymStore.shared.workouts
         switch name {
         case "overview": NavigationStack { if let w = workouts.first(where: { $0.name == "Push day" }) { WorkoutOverviewView(workoutID: w.id) } }
+        case "female":
+            NavigationStack { if let w = workouts.first(where: { $0.name == "Pull day" }) { WorkoutOverviewView(workoutID: w.id) } }
+                .onAppear { Profile.shared.body = .female }
+        case "rows": NavigationStack { DemoRows() }
+        case "collapsed":
+            NavigationStack { ChallengesView() }
+        case "history": NavigationStack { GymHistoryView() }
+        case "results": FoodSearchView(start: .search("Fairlife shake 30g")) {}
         case "details": AddDetailsView()
         case "edit": if let w = workouts.first { WorkoutEditView(workout: w) }
         case "colors": RecoveryInfoView()
@@ -100,6 +110,23 @@ struct DemoScreen: ViewModifier {
         case "weight": WeightEditor(currentKg: 82.5) { _ in }
         default: EmptyView()
         }
+    }
+}
+
+/// Recent workouts with one swiped open.
+private struct DemoRows: View {
+    @State private var openRow = GymStore.shared.workouts.dropFirst().first?.id
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                ForEach(GymStore.shared.workouts.prefix(5)) { w in
+                    SwipeWorkoutRow(workout: w, openRow: $openRow) {} onEdit: {} onDelete: {}
+                }
+            }
+            .padding(20)
+        }
+        .background(Midnight.background.ignoresSafeArea())
     }
 }
 #endif

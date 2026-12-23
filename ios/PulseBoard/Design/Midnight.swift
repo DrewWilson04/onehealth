@@ -178,6 +178,16 @@ struct PillButtonStyle: ButtonStyle {
 }
 
 extension View {
+    /// Solid ground for a button pinned to the bottom, so the content that
+    /// scrolls behind it doesn't show through.
+    func pinnedBar(_ ground: Color) -> some View {
+        self
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(ground.ignoresSafeArea(edges: .bottom))
+    }
+
     /// Standard scrolling screen chrome: dark ground, 20 pt gutters.
     func midnightScreen() -> some View {
         self

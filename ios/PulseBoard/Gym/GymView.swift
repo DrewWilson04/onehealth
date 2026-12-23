@@ -56,20 +56,30 @@ struct GymView: View {
             VStack(spacing: 16) {
                 BodyMapView(statuses: gym.recovery.statuses, female: BodyPicker.isFemale(services), highlighted: selected) { selected = $0 }
                     .frame(maxHeight: 360)
-                HStack(spacing: 0) {
-                    ForEach(RecoveryStatus.allCases.reversed(), id: \.self) { s in
-                        HStack(spacing: 5) {
-                            StatusDot(color: s.color, size: 9)
-                            Text(s.label).font(.caption).foregroundStyle(Midnight.secondary)
-                                .lineLimit(1).minimumScaleFactor(0.8)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                }
+                legend
                 Button { explaining = true } label: { Label("How recovery colors work", systemImage: "info.circle") }
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: 32)
             }
+        }
+    }
+
+    /// One line where it fits, two by two with larger text.
+    private var legend: some View {
+        let all = Array(RecoveryStatus.allCases.reversed())
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { ForEach(all, id: \.self) { legendItem($0) } }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 14) { ForEach(all.prefix(2), id: \.self) { legendItem($0) } }
+                HStack(spacing: 14) { ForEach(all.suffix(2), id: \.self) { legendItem($0) } }
+            }
+        }
+    }
+
+    private func legendItem(_ s: RecoveryStatus) -> some View {
+        HStack(spacing: 5) {
+            StatusDot(color: s.color, size: 9)
+            Text(s.label).font(.caption).foregroundStyle(Midnight.secondary).lineLimit(1).fixedSize()
         }
     }
 

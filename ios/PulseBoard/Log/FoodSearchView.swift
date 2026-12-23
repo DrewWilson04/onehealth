@@ -228,7 +228,7 @@ struct FoodPortionView: View {
         .background(Midnight.sheet.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             Button(saving ? "Saving…" : "Save", action: save).buttonStyle(PrimaryButtonStyle())
-                .disabled(saving || amount <= 0).opacity(amount <= 0 ? 0.4 : 1).padding(20)
+                .disabled(saving || amount <= 0).opacity(amount <= 0 ? 0.4 : 1).pinnedBar(Midnight.sheet)
         }
         .navigationTitle("How much?")
         .navigationBarTitleDisplayMode(.inline)
