@@ -153,7 +153,7 @@ enum BodyMap {
 
     private static func regions(_ defs: [(Muscle, Bool, String, String?)], offset: Int) -> [Region] {
         defs.enumerated().map { i, d in
-            Region(id: offset + i, muscle: d.0, upper: d.1, path: parse(d.2), lines: d.3.map(parse))
+            Region(id: offset + i, muscle: d.0, upper: d.1, path: parse(d.2), lines: d.3.map { parse($0) })
         }
     }
 

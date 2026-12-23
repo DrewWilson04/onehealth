@@ -34,6 +34,7 @@ jobs:
           set -o pipefail
           xcodebuild -project PulseBoard.xcodeproj -scheme PulseBoard \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData \
+            -IDEBuildingContinueBuildingAfterErrors=YES ARCHS=arm64 \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build > build.log 2>&1 && echo "BUILD OK" || {
               echo "BUILD FAILED"
               grep -E "error:" build.log | sort -u | sed "s#$GITHUB_WORKSPACE/##" | head -100
