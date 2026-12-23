@@ -11,6 +11,8 @@ struct AccountView: View {
     @State private var profile = Profile.shared
     @State private var naming = false
     @State private var weight: Double?
+    @State private var editingWeight = false
+    @State private var editingBirthday = false
 
     var body: some View {
         ScrollView {
@@ -57,6 +59,8 @@ struct AccountView: View {
         }
         .midnightScreen()
         .nameEditor(isPresented: $naming)
+        .sheet(isPresented: $editingWeight) { WeightEditor(currentKg: weight) { weight = $0 }.presentationDetents([.medium]) }
+        .sheet(isPresented: $editingBirthday) { BirthdayEditor().presentationDetents([.medium, .large]) }
         .loadWhenActive("\(status.dataRevision)") {
             if let m = MetricRegistry.type(.bodyMass) {
                 weight = (try? await services.store.latestAggregate(.bodyMass))?.value(for: m.dailyStatistic)
@@ -106,27 +110,30 @@ struct AccountView: View {
             MidnightCard {
                 VStack(alignment: .leading, spacing: 14) {
                     BodyPicker()
-                    if let weight {
-                        Divider().overlay(Midnight.divider)
-                        fact("Weight", Fmt.value(weight, metric: MetricRegistry.type(.bodyMass)!))
-                    }
-                    if let age = services.provider.age() {
-                        Divider().overlay(Midnight.divider)
-                        fact("Age", "\(Int(age))")
-                    }
+                    Divider().overlay(Midnight.divider)
+                    fact("Weight", weight.map { Fmt.value($0, metric: MetricRegistry.type(.bodyMass)!) } ?? "Add") { editingWeight = true }
+                    Divider().overlay(Midnight.divider)
+                    fact("Age", BirthdayEditor.age(services, profile).map { "\($0)" } ?? "Add birthday") { editingBirthday = true }
                 }
             }
         }
     }
 
-    private func fact(_ a: String, _ b: String) -> some View {
-        HStack {
-            Text(a).foregroundStyle(Midnight.text)
-            Spacer()
-            Text(b).foregroundStyle(Midnight.secondary)
+    private func fact(_ a: String, _ b: String, edit: @escaping () -> Void) -> some View {
+        Button(action: edit) {
+            HStack {
+                Text(a).foregroundStyle(Midnight.text)
+                Spacer()
+                Text(b).foregroundStyle(Midnight.secondary)
+                Image(systemName: "pencil").font(.footnote.weight(.semibold)).foregroundStyle(Midnight.accent).accessibilityHidden(true)
+            }
+            .font(.subheadline)
+            .frame(minHeight: 32)
+            .contentShape(Rectangle())
         }
-        .font(.subheadline)
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityHint("Edits it")
     }
 }
 
@@ -142,12 +149,15 @@ struct BodyPicker: View {
                 ForEach(Profile.Body.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
-            Text("Only changes the figure on the Gym tab.").font(.caption).foregroundStyle(Midnight.secondary)
+            Text("Only changes the figures in your gym log.").font(.caption).foregroundStyle(Midnight.secondary)
         }
     }
 
-    private var current: Profile.Body {
-        profile.body ?? (services.provider.biologicalSex() == .female ? .female : .male)
+    private var current: Profile.Body { Self.isFemale(services) ? .female : .male }
+
+    /// The user's choice, or what Apple Health says until they choose.
+    static func isFemale(_ services: AppServices) -> Bool {
+        Profile.shared.body.map { $0 == .female } ?? (services.provider.biologicalSex() == .female)
     }
 }
 
@@ -252,6 +262,7 @@ struct PrivacyControlsView: View {
             Section {
                 Label("Your health data stays on your devices. We have no servers and can't see it.", systemImage: "lock.fill")
                 Label("People in your competitions see your name and one daily total for that competition.", systemImage: "person.2.fill")
+                Label("When you look up a food, its name or barcode goes to USDA or Open Food Facts. Nothing about you is added.", systemImage: "fork.knife")
                 ShareStreakToggle()
             } header: { Text("What's shared") }
 

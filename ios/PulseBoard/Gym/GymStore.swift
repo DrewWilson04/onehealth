@@ -25,6 +25,8 @@ final class GymStore {
     /// deleted from Apple Health, so they are hidden instead.
     private var hidden: Set<String> { didSet { UserDefaults.standard.set(Array(hidden), forKey: Self.hiddenKey) } }
 
+    private(set) var hiddenCount = 0
+
     private static let skippedKey = "gym.skippedDetails"
     private static let hiddenKey = "gym.hiddenWorkouts"
 
@@ -37,8 +39,21 @@ final class GymStore {
     private init() {
         skipped = Set(UserDefaults.standard.stringArray(forKey: Self.skippedKey) ?? [])
         hidden = Set(UserDefaults.standard.stringArray(forKey: Self.hiddenKey) ?? [])
-        if let data = try? Data(contentsOf: url), let list = try? JSONDecoder().decode([GymWorkout].self, from: data) { logged = list }
+        if let data = try? Data(contentsOf: url), let list = try? JSONDecoder().decode([GymWorkout].self, from: data) {
+            logged = list.map(Self.withCurrentMuscles)
+        }
         rebuild()
+    }
+
+    /// Workouts saved by earlier versions pick up corrections to the exercise list.
+    private static func withCurrentMuscles(_ w: GymWorkout) -> GymWorkout {
+        var w = w
+        for i in w.exercises.indices {
+            let e = w.exercises[i]
+            guard let m = e.isCardio ? CardioLibrary.named(e.name)?.muscles : ExerciseLibrary.muscles(for: e.name) else { continue }
+            w.exercises[i].muscles = m
+        }
+        return w
     }
 
     var hasSamples: Bool { logged.contains(where: \.isSample) }
@@ -85,15 +100,31 @@ final class GymStore {
     }
 
     /// Removes a workout here, and from Apple Health if this app saved it there.
-    func remove(_ w: GymWorkout, services: AppServices) async {
+    /// Returns a note for the user if Apple Health kept its copy unexpectedly.
+    func remove(_ w: GymWorkout, services: AppServices) async -> String? {
         logged.removeAll { $0.id == w.id }
+        let ids = w.isSample ? [] : w.allHealthIDs
         // Hide first so it leaves the list right away.
-        if !w.isSample { hidden.formUnion(w.allHealthIDs) }
+        hidden.formUnion(ids)
         save()
-        guard !w.isSample, !w.allHealthIDs.isEmpty else { return }
-        for id in w.allHealthIDs { try? await services.writer.deleteWorkout(id: id) }
-        await services.didWrite(WorkoutRecorder.writtenMetrics)
-        await refresh(services: services)
+        guard !ids.isEmpty else { return nil }
+        var deleted: Set<String> = []
+        for id in ids where (try? await services.writer.deleteWorkout(id: id)) != nil { deleted.insert(id) }
+        if !deleted.isEmpty {
+            await services.didWrite(WorkoutRecorder.writtenMetrics)
+            await refresh(services: services)
+            hidden.subtract(deleted)
+            rebuild()
+        }
+        await services.refreshConsistency()
+        return w.recordedElsewhere != true && deleted.isEmpty
+            ? "Apple Health didn't let \(PulseKitConfig.appName) delete its copy, so the workout is only hidden here. You can delete it in the Health app."
+            : nil
+    }
+
+    func unhideAll() {
+        hidden = []
+        rebuild()
     }
 
     func skipDetails(_ w: GymWorkout) {
@@ -147,11 +178,12 @@ final class GymStore {
             return full
         }
         let next = (mine + fromHealth.filter { known.isDisjoint(with: $0.allHealthIDs) }).sorted { $0.date > $1.date }
-        if next != workouts {
-            workouts = next
-            revision += 1
-        }
-        recovery = GymRecovery(workouts: workouts)
+        hiddenCount = fromHealth.filter { !hidden.isDisjoint(with: $0.allHealthIDs) }.count
+        // Recovery moves on with time even when nothing new was logged.
+        let now = GymRecovery(workouts: next)
+        if next != workouts || now.statuses != recovery.statuses { revision += 1 }
+        if next != workouts { workouts = next }
+        recovery = now
     }
 
     // MARK: Example data
@@ -169,7 +201,7 @@ final class GymStore {
             day(4, "Pull day", 52, [ex("Lat pulldown", 4, 10, 140), ex("Barbell row", 3, 8, 155), ex("Face pull", 3, 15, 50),
                                     ex("Reverse fly", 3, 12, 20), ex("Barbell curl", 3, 10, 65)]),
             day(28, "Core and run", 48, [ex("Hanging leg raise", 3, 12, nil), ex("Cable woodchop", 3, 12, 40),
-                                         GymExercise(name: "Run", minutes: 27, distanceMeters: 5000, muscles: [.calves])]),
+                                         GymExercise(name: "Run", minutes: 27, distanceMeters: 5000, muscles: CardioLibrary.muscles(forActivity: "running"))]),
             day(52, "Push day", 58, [ex("Bench press", 4, 8, 185), ex("Incline dumbbell press", 3, 10, 60), ex("Overhead press", 4, 8, 95),
                                      ex("Lateral raise", 3, 15, 20), ex("Rope pushdown", 3, 12, 50)]),
             day(124, "Leg day", 72, [ex("Back squat", 5, 5, 225), ex("Romanian deadlift", 4, 8, 185), ex("Hip thrust", 3, 10, 225),

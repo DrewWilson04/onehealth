@@ -19,7 +19,7 @@ enum WorkoutRecorder {
     static func writeToHealth(_ w: GymWorkout, services: AppServices) async throws -> String {
         let minutes = w.durationMinutes ?? estimatedMinutes(w.exercises)
         let sets = w.strength.flatMap { e in
-            (0..<e.sets).map { _ in ExerciseSet(exercise: e.name, reps: e.reps ?? 0, weightKg: e.weightKg) }
+            (0..<e.sets).map { _ in ExerciseSet(exercise: e.name, reps: e.reps ?? 0, weightKg: e.weightKg, durationSeconds: e.holdSeconds.map(Double.init)) }
         }
         let distance = w.cardio.compactMap(\.distanceMeters).reduce(0, +)
         return try await services.writer.logWorkout(
@@ -29,15 +29,7 @@ enum WorkoutRecorder {
 
     static func activityType(_ exercises: [GymExercise]) -> String {
         guard exercises.allSatisfy(\.isCardio), let first = exercises.first else { return "traditionalStrengthTraining" }
-        switch first.name {
-        case "Run": return "running"
-        case "Bike": return "cycling"
-        case "Rowing": return "rowing"
-        case "Walk": return "walking"
-        case "Swim": return "swimming"
-        case "Elliptical": return "elliptical"
-        default: return "other"
-        }
+        return CardioLibrary.named(first.name)?.activityType ?? "other"
     }
 
     /// "Chest day", "Upper body", "Run"…

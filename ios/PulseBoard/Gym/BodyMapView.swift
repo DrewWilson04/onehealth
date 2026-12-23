@@ -158,7 +158,8 @@ enum BodyMap {
     }
 
     /// Minimal parser for the absolute M/L/Q/Z commands used above.
-    static func parse(_ d: String) -> Path {
+    /// `map` moves each point, for figures with other proportions.
+    static func parse(_ d: String, map: (CGPoint) -> CGPoint = { $0 }) -> Path {
         var tokens: [String] = []
         var cur = ""
         func flush() { if !cur.isEmpty { tokens.append(cur); cur = "" } }
@@ -187,14 +188,14 @@ enum BodyMap {
             switch cmd {
             case "M":
                 let x = num(), y = num()
-                path.move(to: CGPoint(x: x, y: y))
+                path.move(to: map(CGPoint(x: x, y: y)))
                 cmd = "L"
             case "L":
                 let x = num(), y = num()
-                path.addLine(to: CGPoint(x: x, y: y))
+                path.addLine(to: map(CGPoint(x: x, y: y)))
             case "Q":
                 let cx = num(), cy = num(), x = num(), y = num()
-                path.addQuadCurve(to: CGPoint(x: x, y: y), control: CGPoint(x: cx, y: cy))
+                path.addQuadCurve(to: map(CGPoint(x: x, y: y)), control: map(CGPoint(x: cx, y: cy)))
             default:
                 i += 1
             }

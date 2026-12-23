@@ -9,6 +9,11 @@ struct TodayView: View {
     @Environment(SettingsStore.self) private var settings
     @State private var model = TodayModel()
     @State private var editingTiles = false
+    @State private var gym = GymStore.shared
+    @State private var addingDetails = false
+    @State private var group: MuscleGroup?
+    @State private var logging: LogRequest?
+    @State private var nextLog: LogRequest?
 
     private var tiles: [GlanceTile] { Profile.shared.tiles }
 
@@ -16,7 +21,7 @@ struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 16) {
-                    ScreenTitle("Today")
+                    ScreenTitle(title: "Today") { if !gym.needingDetails.isEmpty { detailsButton } }
                     StreakCard(streak: services.consistency)
                     if status.isBackfilling || status.phase == .paused { BackfillBanner() }
                 }
@@ -41,10 +46,38 @@ struct TodayView: View {
             await services.ingestion.refreshAll()
             await model.load(services: services, tiles: tiles)
         }
-        .loadWhenActive("\(status.dataRevision)-\(settings.revision)-\(tiles.map(\.rawValue))") {
+        .loadWhenActive("\(status.dataRevision)-\(settings.revision)-\(gym.revision)-\(tiles.map(\.rawValue))") {
             await model.load(services: services, tiles: tiles)
         }
         .sheet(isPresented: $editingTiles) { NavigationStack { TilesSettingsView(isSheet: true) } }
+        .sheet(isPresented: $addingDetails) { AddDetailsView() }
+        .sheet(item: $group, onDismiss: { logging = nextLog; nextLog = nil }) { g in
+            MuscleGroupSheet(group: g) {
+                nextLog = LogRequest(hint: g)
+                group = nil
+            }
+            .presentationDetents([.medium, .large])
+            .presentationBackground(Midnight.sheet)
+        }
+        .sheet(item: $logging) { LogAnythingView(request: $0) }
+    }
+
+    /// Workouts from Garmin, the Watch or other apps that could use details.
+    private var detailsButton: some View {
+        let n = gym.needingDetails.count
+        return Button { addingDetails = true } label: {
+            Image(systemName: "dumbbell.fill").font(.headline).foregroundStyle(Midnight.text)
+                .frame(width: 44, height: 44)
+                .background(Midnight.card, in: Circle())
+                .overlay(Circle().strokeBorder(Midnight.cardBorder, lineWidth: 1))
+                .overlay(alignment: .topTrailing) {
+                    Text("\(n)").font(.caption2.weight(.heavy)).foregroundStyle(Midnight.background)
+                        .frame(minWidth: 18, minHeight: 18).background(Midnight.accent, in: Capsule())
+                        .offset(x: 3, y: -3)
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Add details to \(n) \(n == 1 ? "workout" : "workouts")")
     }
 
     private var noData: some View {
@@ -142,6 +175,7 @@ struct TodayView: View {
     private var suggestions: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader("For you today")
+            readyGroups
             MidnightCard(padding: 0) {
                 VStack(spacing: 0) {
                     ForEach(model.advice) { a in
@@ -164,6 +198,36 @@ struct TodayView: View {
                 }
             }
         }
+    }
+
+    /// What the gym log says is recovered. Hidden on days the advice is to rest.
+    @ViewBuilder private var readyGroups: some View {
+        let r = gym.recovery
+        let ready = r.readyGroups()
+        if !r.isEmpty, !model.advice.contains(where: { $0.kind == .rest && !ready.isEmpty }) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(ready) { g in chip(g, RecoveryStatus.ready.color, "\(g.name) ready") }
+                    if ready.count < MuscleGroup.allCases.count, let next = r.nextReady() {
+                        chip(next.group, r.summary(next.group).status.color, "\(next.group.name) \(GymFormat.ready(next.date).lowercased())")
+                    }
+                }
+            }
+            .scrollClipDisabled()
+        }
+    }
+
+    private func chip(_ g: MuscleGroup, _ color: Color, _ text: String) -> some View {
+        Button { group = g } label: {
+            HStack(spacing: 7) {
+                StatusDot(color: color, size: 9)
+                Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(Midnight.text)
+            }
+            .padding(.horizontal, 14).frame(minHeight: 44)
+            .background(Midnight.card, in: Capsule())
+            .overlay(Capsule().strokeBorder(Midnight.cardBorder, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 
     private static func style(_ k: DailyAdvice.Kind) -> (String, Color) {

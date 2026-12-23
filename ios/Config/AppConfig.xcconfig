@@ -40,6 +40,11 @@ LEGAL_DETAILS_FINAL = NO
 // serves it at /privacy.html. Note: '//' must be escaped in xcconfig.
 PRIVACY_POLICY_URL = https:/$()/example.com/pulseboard/privacy
 
+// Food lookups use USDA FoodData Central. DEMO_KEY works for light testing only.
+// Get a free key at https://fdc.nal.usda.gov/api-key-signup and put it in
+// Local.xcconfig: USDA turns off keys it finds in public repositories.
+FDC_API_KEY = DEMO_KEY
+
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
 

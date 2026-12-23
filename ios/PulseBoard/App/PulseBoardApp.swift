@@ -10,6 +10,9 @@ struct PulseBoardApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                #if DEBUG
+                .modifier(DemoScreen())
+                #endif
                 .environment(AppServices.shared)
                 .environment(AppServices.shared.ingestionStatus)
                 .environment(AppServices.shared.settings)

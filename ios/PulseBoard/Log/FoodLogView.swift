@@ -8,7 +8,8 @@ struct FoodLogView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
 
-    @State private var name = ""
+    var onSaved: () -> Void
+    @State private var name: String
     @State private var meal: MealSlot = .defaultForNow
     @State private var kcal: Double?
     @State private var protein: Double?
@@ -23,6 +24,11 @@ struct FoodLogView: View {
     @State private var saveAsMeal = false
     @State private var mealName = ""
     @State private var info: String?
+
+    init(name: String = "", onSaved: @escaping () -> Void = {}) {
+        self.onSaved = onSaved
+        _name = State(initialValue: name.prefix(1).uppercased() + name.dropFirst())
+    }
 
     private var entry: FoodEntry {
         FoodEntry(name: name.isEmpty ? "Food" : name, date: date, kcal: kcal ?? 0, protein: protein ?? 0, carbs: carbs ?? 0,
@@ -99,6 +105,7 @@ struct FoodLogView: View {
                 settings.saveMealTemplate(MealTemplate(name: mealName.isEmpty ? e.name : mealName, items: [item]))
             }
             await services.didWrite([.dietaryEnergy, .protein, .carbohydrates, .fat])
+            onSaved()
         }
         .task { recents = (try? await services.store.recentFoods()) ?? [] }
     }

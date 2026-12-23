@@ -2,7 +2,8 @@ import SwiftUI
 import PulseCore
 import PulseKit
 
-/// Challenges: your streak and goals, then competitions with friends. Invites
+/// Challenges: your streak, the app's own challenges, your goals, then
+/// competitions with friends. Each section folds away. Invites
 /// are iCloud share links; only one number per day per competition is shared,
 /// plus your streak if you turned that on.
 struct ChallengesView: View {
@@ -10,6 +11,8 @@ struct ChallengesView: View {
     @Environment(IngestionStatus.self) private var status
     @Environment(SettingsStore.self) private var settings
     @State private var goals = GoalsModel()
+    @State private var app = AppChallengesModel()
+    @State private var gym = GymStore.shared
     @State private var creating = false
     @State private var naming = false
 
@@ -25,6 +28,7 @@ struct ChallengesView: View {
                     }
                 }
                 StreakCard(streak: services.consistency)
+                CollapsibleSection("\(PulseKitConfig.appName) challenges", key: "app") { AppChallengesSection(model: app, today: today) }
                 goalList
                 friendList
             }
@@ -33,8 +37,9 @@ struct ChallengesView: View {
             .frame(maxWidth: .infinity)
         }
         .midnightScreen()
-        .loadWhenActive("\(status.dataRevision)-\(settings.revision)") {
+        .loadWhenActive("\(status.dataRevision)-\(settings.revision)-\(gym.revision)") {
             await goals.load(services: services)
+            await app.load(services: services)
             if services.consistency == nil { await services.refreshConsistency() }
         }
         .task { await syncFriends() }
@@ -56,10 +61,9 @@ struct ChallengesView: View {
     // MARK: Goals
 
     private var goalList: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Your goals") {
-                NavigationLink("Edit") { GoalsView() }.font(.subheadline.weight(.semibold))
-            }
+        CollapsibleSection("Your goals", key: "goals") {
+            NavigationLink("Edit") { GoalsView() }.font(.subheadline.weight(.semibold))
+        } content: {
             MidnightCard(padding: 0) {
                 VStack(spacing: 0) {
                     if goals.rows.isEmpty {
@@ -99,8 +103,7 @@ struct ChallengesView: View {
     // MARK: Friends
 
     private var friendList: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader("With friends")
+        CollapsibleSection("With friends", key: "friends") {
             switch friends.status {
             case .checking:
                 MidnightCard { ProgressView("Checking iCloud…").frame(maxWidth: .infinity) }

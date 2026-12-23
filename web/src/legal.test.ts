@@ -7,6 +7,7 @@ describe('legal pages', () => {
     const html = legalHTML(readFileSync(`../docs/legal/${name}.md`, 'utf8'));
     expect(html).not.toContain('{{');
     expect(html).not.toContain('**');
+    expect(html).not.toContain('](');
     expect(html.split('<ul>').length).toBe(html.split('</ul>').length);
     expect(html).toContain('<h1>PulseBoard');
   });

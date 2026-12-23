@@ -23,6 +23,7 @@ struct SetupView: View {
     @State private var name = ""
     @State private var weight: Double?
     @State private var weightEdited = false
+    @State private var editingBirthday = false
     @State private var steps = 8000.0
     @State private var exercise = 30.0
     @State private var sleepHours = 8.0
@@ -265,14 +266,23 @@ struct SetupView: View {
                 HStack {
                     Text("Age").foregroundStyle(Midnight.text)
                     Spacer()
-                    Text(services.provider.age().map { "\(Int($0))" } ?? "Not in Apple Health").foregroundStyle(Midnight.secondary)
+                    Button { typing = false; editingBirthday = true } label: {
+                        HStack(spacing: 8) {
+                            if let age = BirthdayEditor.age(services, Profile.shared) { Text("\(age)").foregroundStyle(Midnight.secondary) } else { Text("Add birthday") }
+                            Image(systemName: "pencil").font(.footnote.weight(.semibold))
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    .accessibilityLabel("Age")
+                    .accessibilityValue(BirthdayEditor.age(services, Profile.shared).map { "\($0)" } ?? "Not set")
                 }
                 .frame(minHeight: 54)
             }
             .padding(.horizontal, 16)
             .background(Midnight.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            Text("Age sets your heart rate zones. Add your birthday in the Health app if it's missing.")
+            Text("Age sets your heart rate zones.")
                 .font(.footnote).foregroundStyle(Midnight.tertiary)
+                .sheet(isPresented: $editingBirthday) { BirthdayEditor().presentationDetents([.medium, .large]) }
         }
     }
 

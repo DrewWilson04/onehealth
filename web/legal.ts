@@ -16,7 +16,7 @@ export function legalText(markdown: string): string {
   return markdown.replace(/\{\{(\w+)\}\}/g, (all, key: string) => values[key] ?? all);
 }
 
-/** The documents use only "#", "##", "- ", **bold** and one-line paragraphs. */
+/** The documents use only "#", "##", "- ", **bold**, [links](https://…) and one-line paragraphs. */
 export function legalHTML(markdown: string): string {
   const out: string[] = [];
   let inList = false;
@@ -27,7 +27,7 @@ export function legalHTML(markdown: string): string {
     const [tag, text] = line.startsWith('## ') ? ['h2', line.slice(3)]
       : line.startsWith('# ') ? ['h1', line.slice(2)]
       : bullet ? ['li', line.slice(2)] : ['p', line];
-    out.push(`<${tag}>${escape(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</${tag}>`);
+    out.push(`<${tag}>${escape(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\[([^\]]+)\]\((https:[^)"]+)\)/g, '<a href="$2">$1</a>')}</${tag}>`);
   }
   if (inList) out.push('</ul>');
   return out.join('\n');

@@ -83,7 +83,7 @@ struct WorkoutDetailView: View {
                 Section("Sets") {
                     ForEach(sets) { s in
                         LabeledContent(s.exercise) {
-                            Text("\(s.reps) × \(s.weightKg.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) kg" } ?? "bodyweight")")
+                            Text("\(s.durationSeconds.map { "\(Int($0)) sec" } ?? "\(s.reps)") × \(s.weightKg.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) kg" } ?? "bodyweight")")
                         }
                     }
                     LabeledContent("Total volume", value: "\(Int(ExerciseSet.volume(sets))) kg")

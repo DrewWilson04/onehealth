@@ -11,14 +11,12 @@ struct GymView: View {
     @State private var logging: LogRequest?
     /// Set by "Log chest work"; opened once the muscle sheet has closed.
     @State private var nextLog: LogRequest?
-
-    private var female: Bool {
-        switch Profile.shared.body {
-        case .female: return true
-        case .male: return false
-        case nil: return services.provider.biologicalSex() == .female
-        }
-    }
+    @State private var viewing: UUID?
+    @State private var editing: GymWorkout?
+    @State private var deleting: GymWorkout?
+    /// Recent workout whose Edit and Delete buttons are showing.
+    @State private var openRow: UUID?
+    @State private var explaining = false
 
     var body: some View {
         ScrollView {
@@ -47,12 +45,16 @@ struct GymView: View {
             .presentationBackground(Midnight.sheet)
         }
         .sheet(item: $logging) { LogAnythingView(request: $0) }
+        .sheet(item: $editing) { WorkoutEditView(workout: $0) }
+        .sheet(isPresented: $explaining) { RecoveryInfoView() }
+        .confirmDelete($deleting)
+        .navigationDestination(item: $viewing) { WorkoutOverviewView(workoutID: $0) }
     }
 
     private var map: some View {
         MidnightCard(radius: 28, padding: 18) {
             VStack(spacing: 16) {
-                BodyMapView(statuses: gym.recovery.statuses, female: female, highlighted: selected) { selected = $0 }
+                BodyMapView(statuses: gym.recovery.statuses, female: BodyPicker.isFemale(services), highlighted: selected) { selected = $0 }
                     .frame(maxHeight: 360)
                 HStack(spacing: 0) {
                     ForEach(RecoveryStatus.allCases.reversed(), id: \.self) { s in
@@ -64,6 +66,9 @@ struct GymView: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
+                Button { explaining = true } label: { Label("How recovery colors work", systemImage: "info.circle") }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 32)
             }
         }
     }
@@ -94,7 +99,7 @@ struct GymView: View {
 
     private var recent: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Recent workouts") {
+            SectionHeader(title: "Recent workouts", subtitle: gym.workouts.isEmpty ? nil : "Swipe right to edit or delete, left for the overview.") {
                 if gym.workouts.count > 5 {
                     NavigationLink("See all") { GymHistoryView() }.font(.subheadline.weight(.semibold))
                 }
@@ -110,7 +115,9 @@ struct GymView: View {
                     }
                 }
             }
-            ForEach(gym.workouts.prefix(5)) { GymWorkoutCard(workout: $0) }
+            ForEach(gym.workouts.prefix(5)) { w in
+                SwipeWorkoutRow(workout: w, openRow: $openRow) { viewing = w.id } onEdit: { editing = w } onDelete: { deleting = w }
+            }
         }
     }
 
@@ -139,6 +146,10 @@ struct GymWorkoutCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(workout.name).font(.headline).foregroundStyle(Midnight.text)
+                    if let r = workout.rating {
+                        Text("\(r)/\(GymWorkout.maxRating)").font(.caption.weight(.bold)).foregroundStyle(Midnight.secondary)
+                            .accessibilityLabel("Effort \(r) of \(GymWorkout.maxRating)")
+                    }
                     Spacer()
                     Text(GymFormat.when(workout.date)).font(.footnote).foregroundStyle(Midnight.secondary)
                 }
@@ -146,6 +157,8 @@ struct GymWorkoutCard: View {
                 if !workout.muscles.isEmpty {
                     Text(workout.muscles.map(\.shortName).joined(separator: " · "))
                         .font(.caption.weight(.semibold)).foregroundStyle(Midnight.accent)
+                } else if workout.needsDetails {
+                    Label("Add what you did", systemImage: "square.and.pencil").font(.caption.weight(.semibold)).foregroundStyle(Midnight.energy)
                 }
             }
         }
@@ -155,20 +168,33 @@ struct GymWorkoutCard: View {
 
 struct GymHistoryView: View {
     @State private var gym = GymStore.shared
+    @State private var viewing: UUID?
+    @State private var editing: GymWorkout?
+    @State private var deleting: GymWorkout?
 
     var body: some View {
         List {
             ForEach(gym.workouts) { w in
-                GymWorkoutCard(workout: w)
+                Button { viewing = w.id } label: { GymWorkoutCard(workout: w) }
+                    .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
-                    .swipeActions {
-                        // Only entries kept by this app; Apple Health's are managed there.
-                        if gym.logged.contains(where: { $0.id == w.id }) && w.healthKitID == nil {
-                            Button("Delete", role: .destructive) { gym.delete(w) }
-                        }
+                    .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                        // No destructive role: the row must stay until the user confirms.
+                        Button { deleting = w } label: { Label("Delete", systemImage: "trash") }.tint(Color(hex: 0xC93043))
+                        Button { editing = w } label: { Label("Edit", systemImage: "pencil") }.tint(Midnight.tertiary)
                     }
+                    .swipeActions(edge: .trailing) {
+                        Button { viewing = w.id } label: { Label("Overview", systemImage: "figure.stand") }.tint(Midnight.strain)
+                    }
+            }
+            if gym.hiddenCount > 0 {
+                Button("Show \(gym.hiddenCount) hidden \(gym.hiddenCount == 1 ? "workout" : "workouts")") { withAnimation { gym.unhideAll() } }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
         }
         .listStyle(.plain)
@@ -176,6 +202,9 @@ struct GymHistoryView: View {
         .background(Midnight.background)
         .navigationTitle("Workouts")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editing) { WorkoutEditView(workout: $0) }
+        .confirmDelete($deleting)
+        .navigationDestination(item: $viewing) { WorkoutOverviewView(workoutID: $0) }
     }
 }
 
@@ -204,8 +233,10 @@ struct MuscleGroupSheet: View {
                         row(m, r)
                     }
                 }
+                Text("Try \(ExerciseLibrary.ideas(for: r.readyMuscles(group).isEmpty ? group.muscles : r.readyMuscles(group)).joined(separator: ", ").lowercased()).")
+                    .font(.subheadline).foregroundStyle(Midnight.text)
                 Button(group.logLabel, action: onLog).buttonStyle(PrimaryButtonStyle())
-                Text("Recovery is a simple estimate: green again 72 hours after you train a muscle.")
+                Text("Recovery is an estimate from how many sets you did and how hard you rated them.")
                     .font(.caption).foregroundStyle(Midnight.tertiary)
             }
             .padding(24)
@@ -250,8 +281,8 @@ enum GymFormat {
     }
 
     /// "Bench press 4 × 8" / "Run 5 km, 27 min".
-    static func exercise(_ e: GymExercise) -> String {
-        let d = detail(e)
+    static func exercise(_ e: GymExercise, imperial: Bool? = nil) -> String {
+        let d = detail(e, imperial: imperial)
         return d.isEmpty ? e.name : "\(e.name) \(d)"
     }
 
@@ -259,7 +290,9 @@ enum GymFormat {
         if e.isCardio {
             return [e.distanceMeters.map { distance($0) }, e.minutes.map { Fmt.duration(minutes: $0) }].compactMap { $0 }.joined(separator: ", ")
         }
-        var out = e.reps.map { "\(e.sets) × \($0)" } ?? "\(e.sets) \(e.sets == 1 ? "set" : "sets")"
+        var out = "\(e.sets) \(e.sets == 1 ? "set" : "sets")"
+        if let r = e.reps { out = "\(e.sets) × \(r)" }
+        if let s = e.holdSeconds { out = (e.sets == 1 ? "" : "\(e.sets) × ") + (s >= 120 && s % 60 == 0 ? "\(s / 60) min" : "\(s) sec") }
         if let kg = e.weightKg, let imperial {
             let v = imperial ? kg / 0.45359237 : kg
             out += " · \(v.formatted(.number.precision(.fractionLength(0...1)))) \(imperial ? "lb" : "kg")"
@@ -276,11 +309,12 @@ enum GymFormat {
         var parts: [String] = []
         if let m = w.durationMinutes { parts.append(Fmt.duration(minutes: m)) }
         if w.setCount > 0 {
-            let n = w.exercises.filter { !$0.isCardio }.count
+            let n = Set(w.strength.map(\.name)).count
             parts.append("\(n) \(n == 1 ? "exercise" : "exercises")")
             parts.append("\(w.setCount) \(w.setCount == 1 ? "set" : "sets")")
         }
-        if let d = w.exercises.compactMap(\.distanceMeters).max() { parts.append(distance(d)) }
+        if let d = w.distanceMeters { parts.append(distance(d)) }
+        if let e = w.energyKcal { parts.append("\(Int(e.rounded())) kcal") }
         return parts.joined(separator: " · ")
     }
 }

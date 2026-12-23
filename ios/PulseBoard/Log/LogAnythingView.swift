@@ -2,8 +2,9 @@ import SwiftUI
 import PulseCore
 import PulseKit
 
-/// The + button: describe a workout, run, drink or weight in plain words. It is
-/// read on the phone with simple rules and shown for a check before saving.
+/// The + button: describe a workout, run, food, drink or weight in plain words.
+/// It is read on the phone with simple rules and shown for a check before
+/// saving. Food is looked up online, only when the user taps to do so.
 struct LogAnythingView: View {
     let request: LogRequest
     @Environment(AppServices.self) private var services
@@ -21,7 +22,16 @@ struct LogAnythingView: View {
     @State private var done: Set<MetricID> = []
     @FocusState private var focused: Bool
 
-    private enum Other: String, Identifiable { case food, forms; var id: String { rawValue } }
+    private enum Other: Identifiable {
+        case food(String), scan, forms
+        var id: String {
+            switch self {
+            case .food(let t): return "food-\(t)"
+            case .scan: return "scan"
+            case .forms: return "forms"
+            }
+        }
+    }
 
     private var units: UnitPrefs { UnitPrefs(settings.preferences) }
     private var parsed: QuickLog { QuickLogParser.parse(text, imperial: units.imperial) }
@@ -36,7 +46,7 @@ struct LogAnythingView: View {
         case .core: return ["Hanging leg raise 3x12", "Crunches 3x20"]
         case .legs: return [w ? "Squat 5x5 at 225" : "Squat 5x5 at 100", "Calf raise 4x15"]
         case nil: return [w ? "Bench 4x8 at 185, then 20 min on the bike" : "Bench 4x8 at 80, then 20 min on the bike",
-                          w ? "3 glasses of water" : "500 ml of water", w ? "Ran 3 miles in 27 min" : "Ran 5 km in 27 min",
+                          "Fairlife shake 30g", w ? "3 glasses of water" : "500 ml of water", w ? "Ran 3 miles in 27 min" : "Ran 5 km in 27 min",
                           w ? "Weighed 182 lb" : "Weighed 82 kg"]
         }
     }
@@ -46,7 +56,7 @@ struct LogAnythingView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    TextField("Describe a workout, drink or your weight", text: $text, axis: .vertical)
+                    TextField("Describe a workout, food, drink or your weight", text: $text, axis: .vertical)
                         .lineLimit(3...8)
                         .focused($focused)
                         .font(.body)
@@ -74,10 +84,12 @@ struct LogAnythingView: View {
                 Button("OK") {}
             } message: { Text(error ?? "") }
             .sheet(item: $other) { o in
-                NavigationStack {
-                    switch o {
-                    case .food: FoodLogView()
-                    case .forms: LogHomeView().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { other = nil } } }
+                switch o {
+                case .food(let t): FoodSearchView(start: .search(t)) { foodSaved(t) }
+                case .scan: FoodSearchView(start: .scan) { foodSaved("") }
+                case .forms:
+                    NavigationStack {
+                        LogHomeView().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { other = nil } } }
                     }
                 }
             }
@@ -95,7 +107,9 @@ struct LogAnythingView: View {
                 }
             }
             VStack(spacing: 0) {
-                row("Food and calories", "fork.knife", Midnight.calories) { other = .food }
+                row("Find a food", "fork.knife", Midnight.calories) { other = .food("") }
+                Divider().overlay(Midnight.divider)
+                row("Scan a barcode", "barcode.viewfinder", Midnight.energy) { other = .scan }
                 Divider().overlay(Midnight.divider)
                 row("More: blood pressure, sleep, custom", "list.bullet", Midnight.strain) { other = .forms }
             }
@@ -147,10 +161,12 @@ struct LogAnythingView: View {
             }
             ForEach(log.unrecognized, id: \.self) { s in
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Not sure what “\(s)” is.").font(.subheadline).foregroundStyle(Midnight.text)
-                    Text("For exercises, add sets and reps (3x10) or minutes. For food, use the food log.")
-                        .font(.footnote).foregroundStyle(Midnight.secondary)
-                    Button("Open food log") { other = .food }.buttonStyle(PillButtonStyle())
+                    Text(s).font(.headline).foregroundStyle(Midnight.text)
+                    if ExerciseLibrary.find(s) != nil || CardioLibrary.find(s) != nil {
+                        Text("Add sets and reps, like 3x10, or minutes.").font(.footnote).foregroundStyle(Midnight.secondary)
+                    }
+                    Button("Find nutrition") { other = .food(s) }.buttonStyle(PillButtonStyle(filled: true))
+                    Text("Food? Its name is sent to a food database to look it up.").font(.footnote).foregroundStyle(Midnight.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
@@ -168,6 +184,14 @@ struct LogAnythingView: View {
     }
 
     // MARK: Saving
+
+    /// Takes a saved food out of the text, and closes when nothing is left.
+    private func foodSaved(_ food: String) {
+        other = nil
+        if !food.isEmpty { text = text.replacingOccurrences(of: food, with: "", options: .caseInsensitive) }
+        text = text.trimmingCharacters(in: CharacterSet(charactersIn: ",;. \n"))
+        if text.isEmpty { dismiss() }
+    }
 
     private func save(_ log: QuickLog) {
         saving = true

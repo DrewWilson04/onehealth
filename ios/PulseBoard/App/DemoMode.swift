@@ -1,10 +1,11 @@
 #if DEBUG
-import Foundation
+import SwiftUI
 import PulseCore
 import PulseKit
 
 /// Fills an empty simulator with example data for screenshots. Debug builds
 /// only, and only when launched with `-demoTab today|gym|challenges|account`.
+/// `-demoScreen` also opens one of the screens in `DemoScreen`.
 /// Never writes to Apple Health.
 @MainActor
 enum DemoMode {
@@ -43,7 +44,18 @@ enum DemoMode {
         }
         try? await services.store.upsert(sleep)
 
-        if !GymStore.shared.hasSamples { GymStore.shared.loadSampleWeek() }
+        if !GymStore.shared.hasSamples {
+            GymStore.shared.loadSampleWeek()
+            // What a watch records: no exercises, so Today offers to add them.
+            var watch = GymWorkout(date: Date().addingTimeInterval(-75 * 3600), name: "Strength Training", durationMinutes: 46,
+                                   exercises: [GymExercise(name: "Strength Training", minutes: 46, muscles: [])], healthKitID: "demo-watch",
+                                   activityType: "traditionalStrengthTraining")
+            watch.energyKcal = 312
+            watch.averageHeartRate = 118
+            watch.sourceName = "Garmin Connect"
+            watch.recordedElsewhere = true
+            GymStore.shared.add(watch)
+        }
         services.friends.displayName = "Alex"
         await services.refreshScores(force: true)
         services.todayScores[.strain] = ScoreResult(kind: .strain, day: today, value: 11.4)
@@ -53,6 +65,41 @@ enum DemoMode {
         Profile.shared.acceptedTermsVersion = Profile.currentTermsVersion
         Profile.shared.setupComplete = true
         services.ingestionStatus.dataChanged(minInterval: 0)
+    }
+}
+
+/// Opens a single screen for a screenshot.
+struct DemoScreen: ViewModifier {
+    @State private var name: String?
+
+    func body(content: Content) -> some View {
+        content
+            .task {
+                try? await Task.sleep(for: .seconds(5))
+                name = UserDefaults.standard.string(forKey: "demoScreen")
+            }
+            .fullScreenCover(isPresented: Binding(get: { name != nil }, set: { if !$0 { name = nil } })) { screen }
+    }
+
+    @ViewBuilder private var screen: some View {
+        let workouts = GymStore.shared.workouts
+        switch name {
+        case "overview": NavigationStack { if let w = workouts.first(where: { $0.name == "Push day" }) { WorkoutOverviewView(workoutID: w.id) } }
+        case "details": AddDetailsView()
+        case "edit": if let w = workouts.first { WorkoutEditView(workout: w) }
+        case "colors": RecoveryInfoView()
+        case "log": LogAnythingView(request: LogRequest())
+        case "food": FoodSearchView(start: .search("")) {}
+        case "portion":
+            NavigationStack {
+                FoodPortionView(food: FoodItem(id: "demo", name: "Protein shake, chocolate", brand: "Example", source: .usda, unit: .milliliter,
+                                               base: Nutrients(kcal: 44, protein: 8.8, carbs: 1.2, fat: 0.7, sugar: 0.6, sodium: 68), servingAmount: 340,
+                                               servingText: "1 bottle"), query: FoodQuery("shake")) {}
+            }
+        case "birthday": BirthdayEditor()
+        case "weight": WeightEditor(currentKg: 82.5) { _ in }
+        default: EmptyView()
+        }
     }
 }
 #endif

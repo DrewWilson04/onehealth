@@ -9,15 +9,17 @@ This policy explains what {{APP}} does with your information. {{APP}} is made by
 - Your health data stays on your devices. We have no servers and no accounts, so we never receive it.
 - We don't sell your data, use it for advertising, or include advertising or analytics tools.
 - If you join a competition with friends, the people in it see your name, one daily total for that competition, and your streak if you choose to share it.
+- If you look up a food, its name or barcode goes to a public food database.
 - You can delete everything the app stores from Account, then Privacy controls.
 
 ## Information the app uses on your iPhone, iPad and Apple Watch
 
 - **Apple Health data you allow.** This can include activity, workouts and routes, sleep, heart and other vital signs, body measurements, nutrition, date of birth and sex. The app uses it to show your numbers, trends, scores, muscle recovery and suggestions. You choose each type in Apple's permission screen and can change it in the Health app.
 - **What you enter.** Workouts, food, water, weight and similar entries are saved to Apple Health when you allow it. Workout details and custom metrics are also kept on your device.
-- **Your setup choices.** Your name, goals, units, which screen opens first, and the muscle map figure.
+- **Your setup choices.** Your name, goals, units, which screen opens first, the muscle map figure, and your birthday if you enter it.
+- **The camera**, only while you scan a food barcode. The app reads the number and doesn't save or send pictures.
 
-All of this is processed on your device. Text you type into the log is read on your device. Written insights, where available, are produced on your device by Apple Intelligence.
+All of this is processed on your device, except food lookups, described below. Text you type into the log is read on your device. Written insights, where available, are produced on your device by Apple Intelligence.
 
 ## What is stored in your iCloud
 
@@ -36,6 +38,15 @@ Sharing starts only when you create a competition or accept an invitation. Throu
 - a random iCloud ID and update times, which keep your scores together and in order
 
 These numbers are worked out from your Apple Health data, so treat joining a competition as sharing health information with its members. Anyone with the invite link can join, so send it only to people you trust. We don't receive any of it. Leaving a competition removes your name, scores and streak from it. If you started it, ending it deletes it for everyone. We can't delete copies, such as screenshots, that other people made.
+
+## Food lookups
+
+When you tap to find a food or scan a barcode, the app sends the words you searched for, or the barcode number, to one or both of these public databases:
+
+- [USDA FoodData Central](https://fdc.nal.usda.gov), run by the U.S. Department of Agriculture
+- [Open Food Facts](https://world.openfoodfacts.org), run by a non-profit in France
+
+The app doesn't send your name, your health data, how much you ate, or an ID for you or your device. Like any website, they can see your IP address and which app is asking, and they handle that under their own privacy policies. Nothing is sent while you type, and you can always enter food yourself instead.
 
 ## The web app
 
@@ -66,7 +77,7 @@ App data is protected by your device's encryption when it is locked with a passc
 
 ## Consumer health data
 
-Some laws, including those in Washington and Nevada, give people specific rights over consumer health data. The app uses the health data listed above, from Apple Health and from what you enter, only to provide the features you use. We don't collect it on our own systems, sell it, or share it. It is shared with other people only when you join a competition, and only as described above.
+Some laws, including those in Washington and Nevada, give people specific rights over consumer health data. The app uses the health data listed above, from Apple Health and from what you enter, only to provide the features you use. We don't collect it on our own systems, sell it, or share it. It is shared with other people only when you join a competition, and the food names or barcodes you look up go to the food databases, only as described above.
 
 ## Your rights
 
