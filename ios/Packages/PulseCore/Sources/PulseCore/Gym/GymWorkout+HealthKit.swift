@@ -11,12 +11,12 @@ extension GymWorkout {
         var exercises: [GymExercise] = []
         for s in sets {
             // Consecutive sets of the same thing collapse to "4 × 8".
-            if let last = exercises.last, last.name == s.exercise, last.weightKg == s.weightKg,
+            if let last = exercises.last, last.name == s.exercise, last.weightKg == s.weightKg, last.equipment == s.equipment,
                (last.reps ?? 0) == s.reps, last.holdSeconds == s.durationSeconds.map({ Int($0) }) {
                 exercises[exercises.count - 1].sets += 1
             } else {
                 exercises.append(GymExercise(name: s.exercise, sets: 1, reps: s.reps > 0 ? s.reps : nil, weightKg: s.weightKg,
-                                             holdSeconds: s.durationSeconds.map { Int($0) },
+                                             holdSeconds: s.durationSeconds.map { Int($0) }, equipment: s.equipment,
                                              muscles: ExerciseLibrary.muscles(for: s.exercise) ?? []))
             }
         }

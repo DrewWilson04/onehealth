@@ -64,12 +64,15 @@ public struct ExerciseSet: Codable, Sendable, Hashable, Identifiable {
     public var reps: Int
     public var weightKg: Double?
     public var durationSeconds: Double?
-    public init(id: String = UUID().uuidString, exercise: String, reps: Int, weightKg: Double? = nil, durationSeconds: Double? = nil) {
+    public var equipment: Equipment?
+    public init(id: String = UUID().uuidString, exercise: String, reps: Int, weightKg: Double? = nil, durationSeconds: Double? = nil,
+                equipment: Equipment? = nil) {
         self.id = id
         self.exercise = exercise
         self.reps = reps
         self.weightKg = weightKg
         self.durationSeconds = durationSeconds
+        self.equipment = equipment
     }
 
     public static func encode(_ sets: [ExerciseSet]) -> String {

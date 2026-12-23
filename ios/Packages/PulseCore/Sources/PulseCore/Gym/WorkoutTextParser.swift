@@ -46,7 +46,7 @@ enum WorkoutTextParser {
             let w = g.weight ?? shared
             let kg = w.map { QuickLogParser.kilograms($0.value, unit: $0.unit, imperial: imperial) }
             return GymExercise(name: name, sets: min(max(g.sets, 1), 99), reps: g.reps, weightKg: kg.flatMap { $0 > 0 && $0 <= 1000 ? $0 : nil },
-                               holdSeconds: g.hold, muscles: known?.muscles ?? [])
+                               holdSeconds: g.hold, equipment: Equipment.named(in: text), muscles: known?.muscles ?? [])
         }
     }
 
@@ -68,7 +68,7 @@ enum WorkoutTextParser {
         guard words.replacingOccurrences(of: "x", with: "").isEmpty, !last.isCardio else { return nil }
         let more = exercises("\(last.name) \(t)", imperial: imperial)
         if !more.isEmpty {
-            return [last] + more.map { e in var e = e; e.name = last.name; e.muscles = last.muscles; return e }
+            return [last] + more.map { e in var e = e; e.name = last.name; e.muscles = last.muscles; e.equipment = last.equipment; return e }
         }
         guard last.weightKg == nil, let g = QuickLogParser.match("^(?:at|@)?\\s*" + number + "\\s*" + unit + "?$", t),
               let v = g[1].flatMap(Double.init) else { return nil }
@@ -178,7 +178,7 @@ enum WorkoutTextParser {
               ExerciseLibrary.isOnly(a, in: first) else { return nil }
         let done = exercises(second, imperial: imperial)
         guard !done.isEmpty else { return nil }
-        return done.map { e in var e = e; e.id = UUID(); e.name = a.name; e.muscles = a.muscles; return e } + done
+        return done.map { e in var e = e; e.id = UUID(); e.name = a.name; e.muscles = a.muscles; e.equipment = Equipment.named(in: first); return e } + done
     }
 
     // MARK: Cardio
