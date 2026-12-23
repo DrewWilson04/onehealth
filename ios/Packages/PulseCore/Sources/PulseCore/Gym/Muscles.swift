@@ -80,21 +80,20 @@ public enum Muscle: String, CaseIterable, Codable, Sendable, Identifiable {
     public var shortName: String { self == .traps ? "Traps" : name }
 }
 
-/// Recovery state of a muscle, by time since it was last trained.
+/// Recovery state of a muscle. How long recovery takes depends on the workout
+/// (see `RecoveryModel`), so the status is how far along that recovery is.
 public enum RecoveryStatus: Int, Comparable, CaseIterable, Sendable {
     case ready = 0, soon, recovering, justTrained
 
     public static func < (a: RecoveryStatus, b: RecoveryStatus) -> Bool { a.rawValue < b.rawValue }
 
-    /// Hours until a muscle counts as fully recovered.
-    public static let recoveryHours: Double = 72
-
-    public init(hoursSince h: Double?) {
-        guard let h else { self = .ready; return }
-        switch h {
-        case ..<24: self = .justTrained
-        case ..<48: self = .recovering
-        case ..<RecoveryStatus.recoveryHours: self = .soon
+    /// `progress`: 0 right after training, 1 when recovered, nil when never trained.
+    public init(progress: Double?) {
+        guard let p = progress else { self = .ready; return }
+        switch p {
+        case ..<(1.0 / 3): self = .justTrained
+        case ..<(2.0 / 3): self = .recovering
+        case ..<1: self = .soon
         default: self = .ready
         }
     }
@@ -107,5 +106,4 @@ public enum RecoveryStatus: Int, Comparable, CaseIterable, Sendable {
         case .justTrained: return "Just trained"
         }
     }
-
 }

@@ -10,13 +10,23 @@ import PulseKit
 final class GymStore {
     static let shared = GymStore()
 
-    /// Logged in the app, newest first.
+    /// Logged in the app, plus workouts from Apple Health the user added details to.
     private(set) var logged: [GymWorkout] = []
     /// From Apple Health (Watch, other apps, or this app on another device).
     private(set) var fromHealth: [GymWorkout] = []
     /// Everything, newest first, without duplicates.
     private(set) var workouts: [GymWorkout] = []
     private(set) var recovery = GymRecovery(workouts: [])
+    /// Goes up whenever `workouts` changes, so other tabs know to reload.
+    private(set) var revision = 0
+    /// Apple Health workouts the user said they have nothing to add to.
+    private var skipped: Set<String> { didSet { UserDefaults.standard.set(Array(skipped), forKey: Self.skippedKey) } }
+    /// Apple Health workouts removed from this app. Other apps' workouts can't be
+    /// deleted from Apple Health, so they are hidden instead.
+    private var hidden: Set<String> { didSet { UserDefaults.standard.set(Array(hidden), forKey: Self.hiddenKey) } }
+
+    private static let skippedKey = "gym.skippedDetails"
+    private static let hiddenKey = "gym.hiddenWorkouts"
 
     @ObservationIgnored private let url: URL = {
         let dir = (try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
@@ -25,11 +35,22 @@ final class GymStore {
     }()
 
     private init() {
+        skipped = Set(UserDefaults.standard.stringArray(forKey: Self.skippedKey) ?? [])
+        hidden = Set(UserDefaults.standard.stringArray(forKey: Self.hiddenKey) ?? [])
         if let data = try? Data(contentsOf: url), let list = try? JSONDecoder().decode([GymWorkout].self, from: data) { logged = list }
         rebuild()
     }
 
     var hasSamples: Bool { logged.contains(where: \.isSample) }
+
+    /// Workouts from the last week that another app or device recorded and that
+    /// have no details yet. Walks are left out: they're frequent and need none.
+    var needingDetails: [GymWorkout] {
+        let weekAgo = Date().addingTimeInterval(-7 * 86_400)
+        return workouts.filter {
+            $0.needsDetails && $0.date > weekAgo && $0.activityType != "walking" && !skipped.contains($0.healthKitID ?? "")
+        }
+    }
 
     // MARK: Changes
 
@@ -38,9 +59,45 @@ final class GymStore {
         save()
     }
 
-    func delete(_ w: GymWorkout) {
-        logged.removeAll { $0.id == w.id }
+    /// Saves changes on this device. A workout from Apple Health gets a copy here
+    /// that holds the added details and takes its place in the list.
+    func update(_ w: GymWorkout) {
+        if let i = logged.firstIndex(where: { $0.id == w.id }) { logged[i] = w } else { logged.append(w) }
         save()
+    }
+
+    /// Saves an edited workout. If this app wrote it to Apple Health, that entry
+    /// is replaced so both match. (Apple Health entries can't be edited.)
+    func saveEdits(_ edited: GymWorkout, services: AppServices) async {
+        var w = edited
+        let old = workouts.first { $0.id == w.id }
+        let recordChanged = old?.date != w.date || old?.durationMinutes != w.durationMinutes || old?.exercises != w.exercises
+        let ours = w.healthKitID != nil && w.recordedElsewhere != true && !w.isSample
+        if ours, recordChanged, let newID = try? await WorkoutRecorder.writeToHealth(w, services: services) {
+            for id in w.allHealthIDs { try? await services.writer.deleteWorkout(id: id) }
+            w.healthKitID = newID
+            update(w)
+            await services.didWrite(WorkoutRecorder.writtenMetrics)
+        } else {
+            update(w)
+        }
+        await refresh(services: services)
+    }
+
+    /// Removes a workout here, and from Apple Health if this app saved it there.
+    func remove(_ w: GymWorkout, services: AppServices) async {
+        logged.removeAll { $0.id == w.id }
+        // Hide first so it leaves the list right away.
+        if !w.isSample { hidden.formUnion(w.allHealthIDs) }
+        save()
+        guard !w.isSample, !w.allHealthIDs.isEmpty else { return }
+        for id in w.allHealthIDs { try? await services.writer.deleteWorkout(id: id) }
+        await services.didWrite(WorkoutRecorder.writtenMetrics)
+        await refresh(services: services)
+    }
+
+    func skipDetails(_ w: GymWorkout) {
+        if let id = w.healthKitID { skipped.insert(id) }
     }
 
     func removeSamples() {
@@ -51,6 +108,8 @@ final class GymStore {
     func eraseAll() {
         logged = []
         fromHealth = []
+        skipped = []
+        hidden = []
         try? FileManager.default.removeItem(at: url)
         rebuild()
     }
@@ -59,10 +118,10 @@ final class GymStore {
     func refresh(services: AppServices) async {
         let now = Date()
         guard let samples = try? await services.store.samples(.workout, from: now.addingTimeInterval(-60 * 86_400), to: now) else { return }
-        let merged = WorkoutMerger.merge(samples, priority: services.settings.sourcePriority)
-        let next = merged.compactMap { s in GymWorkout(sample: s, name: WorkoutStyle.name(WorkoutInfo(s)?.activityType ?? "other")) }
-        // Ids are new each time, so compare what matters before touching the UI.
-        if next.map(\.healthKitID) != fromHealth.map(\.healthKitID) { fromHealth = next }
+        let bundle = Bundle.main.bundleIdentifier ?? ""
+        fromHealth = WorkoutMerger.merge(samples, priority: services.settings.sourcePriority).compactMap { s in
+            GymWorkout(sample: s, name: WorkoutStyle.name(WorkoutInfo(s)?.activityType ?? "other"), ownBundle: bundle)
+        }
         rebuild()
     }
 
@@ -79,8 +138,19 @@ final class GymStore {
     }
 
     private func rebuild() {
-        let known = Set(logged.compactMap(\.healthKitID))
-        workouts = (logged + fromHealth.filter { !known.contains($0.healthKitID ?? "") }).sorted { $0.date > $1.date }
+        let known = hidden.union(logged.flatMap(\.allHealthIDs))
+        let mine = logged.map { w -> GymWorkout in
+            let ids = Set(w.allHealthIDs)
+            guard !ids.isEmpty, let h = fromHealth.first(where: { !ids.isDisjoint(with: $0.allHealthIDs) }) else { return w }
+            var full = w
+            full.takeStats(from: h)
+            return full
+        }
+        let next = (mine + fromHealth.filter { known.isDisjoint(with: $0.allHealthIDs) }).sorted { $0.date > $1.date }
+        if next != workouts {
+            workouts = next
+            revision += 1
+        }
         recovery = GymRecovery(workouts: workouts)
     }
 

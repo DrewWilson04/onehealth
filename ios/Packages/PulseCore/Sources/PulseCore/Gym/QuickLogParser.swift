@@ -17,13 +17,20 @@ public enum QuickLogParser {
     /// `imperial`: how to read a bare number like "at 185".
     public static func parse(_ text: String, imperial: Bool) -> QuickLog {
         var out = QuickLog()
-        for seg in segments(text) {
-            if let kg = bodyWeight(seg, imperial: imperial) {
+        for seg in segments(text) where !WorkoutTextParser.isNoise(seg) {
+            let found = WorkoutTextParser.exercises(seg, imperial: imperial)
+            // "Bench 3x10 weight 185" is a lift, not a weigh-in.
+            if !found.isEmpty, WorkoutTextParser.hasSets(seg) {
+                out.exercises += found
+            } else if let kg = bodyWeight(seg, imperial: imperial) {
                 out.bodyWeightKg = kg
             } else if let ml = water(seg) {
                 out.waterML = (out.waterML ?? 0) + ml
-            } else if let e = exercise(seg, imperial: imperial) {
-                out.exercises.append(e)
+            } else if !found.isEmpty {
+                out.exercises += found
+            } else if let last = out.exercises.last, let more = WorkoutTextParser.continuation(seg, of: last, imperial: imperial) {
+                out.exercises.removeLast()
+                out.exercises += more
             } else {
                 out.unrecognized.append(seg)
             }
@@ -34,7 +41,10 @@ public enum QuickLogParser {
     // MARK: Splitting
 
     private static func segments(_ text: String) -> [String] {
-        var parts = [text]
+        // "1,500 m" is one number, not two items.
+        let joined = text.replacingOccurrences(of: #"(?<![\dx×])(\d{1,2}),(\d{3})(?=\s*(?:m|met(?:er|re)s?|ml|y|yds?|yards?)\b)"#, with: "$1$2",
+                                               options: [.regularExpression, .caseInsensitive])
+        var parts = [joined]
         for sep in [",", ";", "\n", " then "] {
             parts = parts.flatMap { split($0, sep) }
         }
@@ -58,7 +68,7 @@ public enum QuickLogParser {
     }
 
     private static func standsAlone(_ s: String) -> Bool {
-        bodyWeight(s, imperial: true) != nil || water(s) != nil || exercise(s, imperial: true) != nil
+        bodyWeight(s, imperial: true) != nil || water(s) != nil || !WorkoutTextParser.exercises(s, imperial: true).isEmpty
     }
 
     private static func clean(_ s: String) -> String {
@@ -91,61 +101,9 @@ public enum QuickLogParser {
         return (1...10_000).contains(ml) ? ml : nil
     }
 
-    static func exercise(_ s: String, imperial: Bool) -> GymExercise? {
-        let muscles = ExerciseLibrary.muscles(for: s)
-        // "4x8", "4 × 8", "3 sets of 10"
-        let setsReps = match(#"(\d{1,2})\s*(?:x|×|sets? of)\s*(\d{1,3})"#, s)
-        if let g = setsReps, let sets = g[1].flatMap({ Int($0) }), let reps = g[2].flatMap({ Int($0) }), sets > 0, reps > 0 {
-            var kg: Double?
-            if let w = match(#"(?:\bat|@|\bwith|\bof)\s*(\d+(?:\.\d+)?)\s*(kg|kilos?|lbs?|pounds?)?s?\b(?!\s*(?:min|reps|sets))"#, afterSets(s)),
-               let v = w[1].flatMap(Double.init) {
-                kg = kilograms(v, unit: w[2], imperial: imperial)
-            } else if let w = match(#"(\d+(?:\.\d+)?)\s*(kg|kilos?|lbs?|pounds?)\b"#, s), let v = w[1].flatMap(Double.init) {
-                kg = kilograms(v, unit: w[2], imperial: imperial)
-            }
-            return GymExercise(name: ExerciseLibrary.displayName(for: s), sets: sets, reps: reps, weightKg: kg, muscles: muscles ?? [])
-        }
-        return cardio(s)
-    }
-
-    private static func cardio(_ s: String) -> GymExercise? {
-        let kinds: [(String, String, [Muscle])] = [
-            (#"\b(?:ran|run|running|jog|jogged|jogging|treadmill)\b"#, "Run", [.calves]),
-            (#"\b(?:bike|biked|biking|cycled|cycling|spin)\b"#, "Bike", [.quads]),
-            (#"\b(?:rower|rowed|rowing)\b"#, "Rowing", [.lats, .quads]),
-            (#"\b(?:walk|walked|walking)\b"#, "Walk", []),
-            (#"\b(?:swim|swam|swimming)\b"#, "Swim", [.lats]),
-            (#"\b(?:elliptical)\b"#, "Elliptical", []),
-        ]
-        guard let k = kinds.first(where: { match($0.0, s) != nil }) else { return nil }
-        let min = minutes(s), dist = distance(s)
-        guard min != nil || dist != nil else { return nil }
-        return GymExercise(name: k.1, minutes: min, distanceMeters: dist, muscles: k.2)
-    }
-
-    static func minutes(_ s: String) -> Double? {
-        var total = 0.0
-        if let g = match(#"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b"#, s), let h = g[1].flatMap(Double.init) { total += h * 60 }
-        if let g = match(#"(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m)\b"#, s), let m = g[1].flatMap(Double.init) { total += m }
-        return total > 0 && total <= 1440 ? total : nil
-    }
-
-    static func distance(_ s: String) -> Double? {
-        guard let g = match(#"(\d+(?:\.\d+)?)\s*(km|kilomet(?:er|re)s?|k|mi|miles?)\b"#, s),
-              let v = g[1].flatMap(Double.init), let u = g[2]?.lowercased() else { return nil }
-        let m = v * (u.hasPrefix("m") ? 1609.344 : 1000)
-        return (1...500_000).contains(m) ? m : nil
-    }
-
     // MARK: Helpers
 
-    /// Everything after the "4x8" part, so "3 sets of 10" isn't read as a 10 lb weight.
-    private static func afterSets(_ s: String) -> String {
-        guard let r = s.range(of: #"\d{1,2}\s*(?:x|×|sets? of)\s*\d{1,3}"#, options: [.regularExpression, .caseInsensitive]) else { return s }
-        return String(s[r.upperBound...])
-    }
-
-    private static func kilograms(_ v: Double, unit: String?, imperial: Bool) -> Double {
+    static func kilograms(_ v: Double, unit: String?, imperial: Bool) -> Double {
         let isKg = unit.map { $0.lowercased().hasPrefix("k") } ?? !imperial
         return isKg ? v : v * 0.45359237
     }
@@ -156,7 +114,7 @@ public enum QuickLogParser {
     }
 
     /// Case-insensitive regex; returns capture groups (nil where unmatched).
-    private static func match(_ pattern: String, _ s: String) -> [String?]? {
+    static func match(_ pattern: String, _ s: String) -> [String?]? {
         guard let re = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
               let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) else { return nil }
         return (0..<m.numberOfRanges).map { i in Range(m.range(at: i), in: s).map { String(s[$0]) } }

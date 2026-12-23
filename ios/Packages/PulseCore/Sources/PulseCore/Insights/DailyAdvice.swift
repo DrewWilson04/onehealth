@@ -36,15 +36,17 @@ public struct DailyAdvice: Sendable, Hashable, Identifiable {
         if let r = i.readiness, r < 34 {
             return DailyAdvice(kind: .rest, title: "Take it easy today", detail: "Your readiness is low. An easy walk or a rest day will help you bounce back.")
         }
-        guard let g = i.recovery.suggestedGroup() else {
-            let anything = MuscleGroup.allCases.contains { i.recovery.lastHit($0) != nil }
-            return anything
-                ? DailyAdvice(kind: .rest, title: "Let your muscles recover", detail: "Everything you've trained lately is still recovering. Light cardio is a good fit today.")
-                : DailyAdvice(kind: .logWorkout, title: "Log your first workout", detail: "Once you do, you'll see which muscles are ready to train each day.")
+        guard !i.recovery.isEmpty else {
+            return DailyAdvice(kind: .logWorkout, title: "Log your first workout", detail: "Once you do, you'll see which muscles are ready to train each day.")
         }
-        let ready = g.muscles.filter { i.recovery.status($0) == .ready }.map(\.shortName)
+        guard let g = i.recovery.suggestedGroup() else {
+            return DailyAdvice(kind: .rest, title: "Let your muscles recover", detail: "Everything is still recovering. Light cardio is a good fit today.")
+        }
+        let ready = i.recovery.readyMuscles(g)
+        let names = ready.map(\.shortName)
         return DailyAdvice(kind: .train, title: "Train \(g.name.lowercased()) today",
-                           detail: "\(list(ready)) \(ready.count == 1 && !ready[0].hasSuffix("s") ? "is" : "are") ready to go again.")
+                           detail: "\(list(names)) \(names.count == 1 && !names[0].hasSuffix("s") ? "is" : "are") ready. "
+                               + "Try \(list(ExerciseLibrary.ideas(for: ready), lowercaseFirst: true)).")
     }
 
     private static func walking(_ i: Input) -> DailyAdvice? {
@@ -76,9 +78,9 @@ public struct DailyAdvice: Sendable, Hashable, Identifiable {
 
     private static func grouped(_ v: Double) -> String { FormatToken.grouped(Int(v.rounded())) }
 
-    private static func list(_ s: [String]) -> String {
-        guard s.count > 1 else { return s.first ?? "" }
-        let lower = [s[0]] + s.dropFirst().map { $0.lowercased() }
+    private static func list(_ s: [String], lowercaseFirst: Bool = false) -> String {
+        guard s.count > 1 else { return lowercaseFirst ? (s.first ?? "").lowercased() : s.first ?? "" }
+        let lower = [lowercaseFirst ? s[0].lowercased() : s[0]] + s.dropFirst().map { $0.lowercased() }
         return lower.dropLast().joined(separator: ", ") + " and " + lower.last!
     }
 }

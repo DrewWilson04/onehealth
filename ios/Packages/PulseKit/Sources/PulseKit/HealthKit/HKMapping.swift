@@ -131,6 +131,8 @@ public enum HKMapping {
         case .wheelchairRunPace: return "wheelchairRunPace"
         case .wheelchairWalkPace: return "wheelchairWalkPace"
         case .pickleball: return "pickleball"
+        case .jumpRope: return "jumpRope"
+        case .volleyball: return "volleyball"
         default: return "other"
         }
     }
@@ -153,6 +155,20 @@ public enum HKMapping {
         case "dance": return .dance
         case "crossTraining": return .crossTraining
         case "mixedCardio": return .mixedCardio
+        case "stairClimbing": return .stairClimbing
+        case "jumpRope": return .jumpRope
+        case "tennis": return .tennis
+        case "soccer": return .soccer
+        case "basketball": return .basketball
+        case "golf": return .golf
+        case "pickleball": return .pickleball
+        case "volleyball": return .volleyball
+        case "boxing": return .boxing
+        case "martialArts": return .martialArts
+        case "climbing": return .climbing
+        case "downhillSkiing": return .downhillSkiing
+        case "snowboarding": return .snowboarding
+        case "flexibility": return .flexibility
         default: return .other
         }
     }

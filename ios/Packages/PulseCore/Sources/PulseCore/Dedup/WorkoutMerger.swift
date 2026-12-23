@@ -25,7 +25,7 @@ public enum WorkoutMerger {
             var keep = ranked[0]
             var meta = keep.metadata ?? [:]
             for other in ranked.dropFirst() {
-                for key in [WorkoutInfo.energyKey, WorkoutInfo.distanceKey, WorkoutInfo.avgHRKey, WorkoutInfo.hasRouteKey] where meta[key] == nil {
+                for key in [WorkoutInfo.energyKey, WorkoutInfo.distanceKey, WorkoutInfo.avgHRKey, WorkoutInfo.hasRouteKey, WorkoutInfo.setsKey] where meta[key] == nil {
                     if let v = other.metadata?[key] { meta[key] = v }
                 }
             }

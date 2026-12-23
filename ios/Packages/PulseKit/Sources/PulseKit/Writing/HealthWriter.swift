@@ -124,6 +124,23 @@ public final class HealthWriter: @unchecked Sendable {
         return workout.uuid.uuidString
     }
 
+    /// Deletes a workout this app saved, with the calories and distance saved
+    /// alongside it. Apple Health only lets an app delete its own entries, so
+    /// this throws for workouts from other apps and devices.
+    public func deleteWorkout(id: String) async throws {
+        guard let uuid = UUID(uuidString: id),
+              let workout = try await store.samples(of: HKObjectType.workoutType(), predicate: HKQuery.predicateForObject(with: uuid), limit: 1).first as? HKWorkout
+        else { throw HealthWriteError.notFound }
+        guard workout.sourceRevision.source == HKSource.default() else { throw HealthWriteError.unsupported("Deleting another app's workout") }
+        let ours = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForObjects(from: workout), HKQuery.predicateForObjects(from: HKSource.default())])
+        var objects: [HKObject] = [workout]
+        for t in [HKQuantityType(.activeEnergyBurned), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling), HKQuantityType(.distanceSwimming)] {
+            objects += (try? await store.samples(of: t, predicate: ours)) ?? []
+        }
+        try await store.delete(objects)
+    }
+
     // MARK: Category entries
 
     @discardableResult

@@ -42,7 +42,7 @@ final class TodayTests: XCTestCase {
         let a = advice(workouts: [legs], wakes: wakes)
         XCTAssertEqual(a.map(\.kind), [.train, .walk, .bedtime])
         XCTAssertEqual(a[0].title, "Train legs today")
-        XCTAssertEqual(a[0].detail, "Quads, hamstrings, glutes and calves are ready to go again.")
+        XCTAssertEqual(a[0].detail, "Quads, hamstrings, glutes and calves are ready. Try squat, leg curl and hip thrust.")
         XCTAssertEqual(a[1].title, "Walk 3,200 more steps")
         XCTAssertTrue(a[1].detail.contains("35 minutes"))
         XCTAssertEqual(a[2].title, "Be asleep by 22:45")

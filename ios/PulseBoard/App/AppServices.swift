@@ -42,6 +42,7 @@ final class AppServices {
         PulseKitConfig.bootstrap()
         calendar = .pulse()
         provider = HealthKitProvider()
+        provider.enteredBirthday = Profile.shared.birthday
         do {
             healthContainer = try HealthCache.makeContainer()
         } catch {
@@ -229,6 +230,25 @@ final class AppServices {
         }
     }
 
+    /// Saves a new weight to Apple Health.
+    func logWeight(kg: Double) async throws {
+        guard (20...400).contains(kg) else {
+            throw NSError(domain: "Weight", code: 1, userInfo: [NSLocalizedDescriptionKey: "That weight doesn't look right. Check the number and unit."])
+        }
+        try await writer.log(.bodyMass, value: kg, at: Date())
+        await didWrite([.bodyMass])
+    }
+
+    /// Age sets heart rate zones, so recent scores are worked out again.
+    /// Pass nil to go back to the birthday in Apple Health.
+    func setBirthday(_ b: DayKey?) async {
+        Profile.shared.birthday = b
+        provider.enteredBirthday = b
+        let today = DayKey.today(calendar)
+        await scoreService.invalidate(Set(DayKey.range(today.addingDays(-30), through: today)))
+        await refreshScores(force: true)
+    }
+
     /// Custom metrics are local-only: write straight to the cache.
     func logCustom(_ def: CustomMetricDefinition, value: Double, at date: Date) async {
         try? await store.upsert([def.sample(value: value, date: date)])
@@ -275,6 +295,7 @@ final class AppServices {
         consistency = nil
         ingestionStatus.phase = .idle
         ingestionStatus.progress = 0
+        provider.enteredBirthday = nil
         hasCompletedOnboarding = false
         return problem
     }

@@ -15,6 +15,8 @@ struct LogAnythingView: View {
     @State private var saving = false
     @State private var error: String?
     @State private var other: Other?
+    @State private var rating: Int?
+    @State private var notes = ""
     /// Parts already saved, so trying again after an error doesn't log them twice.
     @State private var done: Set<MetricID> = []
     @FocusState private var focused: Bool
@@ -136,6 +138,11 @@ struct LogAnythingView: View {
                 }
                 .padding(16)
                 .background(Midnight.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                if !log.exercises.isEmpty {
+                    WorkoutFeelFields(rating: $rating, notes: $notes)
+                        .padding(16)
+                        .background(Midnight.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                }
                 Text("Saves to Apple Health when allowed.").font(.footnote).foregroundStyle(Midnight.tertiary)
             }
             ForEach(log.unrecognized, id: \.self) { s in
@@ -189,49 +196,15 @@ struct LogAnythingView: View {
     }
 
     private func saveWorkout(_ exercises: [GymExercise]) async throws {
-        let strength = exercises.filter { !$0.isCardio }
-        let cardio = exercises.filter(\.isCardio)
-        // No duration given: about 2.5 minutes a set, including rest.
-        let minutes = max(1, cardio.compactMap(\.minutes).reduce(0, +) + Double(strength.reduce(0) { $0 + $1.sets }) * 2.5
-            + (cardio.contains { $0.minutes == nil } ? 30 : 0))
-        let start = date.addingTimeInterval(-minutes * 60)
-        let sets = strength.flatMap { e in
-            (0..<e.sets).map { _ in ExerciseSet(exercise: e.name, reps: e.reps ?? 0, weightKg: e.weightKg) }
-        }
-        let activity = strength.isEmpty ? Self.activity(cardio[0].name) : "traditionalStrengthTraining"
-        var workout = GymWorkout(date: start, name: Self.name(strength: strength, cardio: cardio), durationMinutes: minutes, exercises: exercises)
+        let minutes = WorkoutRecorder.estimatedMinutes(exercises)
+        var workout = GymWorkout(date: date.addingTimeInterval(-minutes * 60), name: WorkoutRecorder.name(exercises), durationMinutes: minutes,
+                                 exercises: exercises, rating: rating, notes: notes.isEmpty ? nil : notes,
+                                 activityType: WorkoutRecorder.activityType(exercises))
         do {
-            workout.healthKitID = try await services.writer.logWorkout(
-                activityType: activity, start: start, durationMinutes: minutes, energyKcal: nil,
-                distanceMeters: strength.isEmpty ? cardio.compactMap(\.distanceMeters).reduce(0, +) : nil, sets: sets)
+            workout.healthKitID = try await WorkoutRecorder.writeToHealth(workout, services: services)
         } catch HealthWriteError.notAuthorized {
             // Saving workouts to Health is off: keep it in the app only.
         }
         GymStore.shared.add(workout)
-    }
-
-    private static func activity(_ name: String) -> String {
-        switch name {
-        case "Run": return "running"
-        case "Bike": return "cycling"
-        case "Rowing": return "rowing"
-        case "Walk": return "walking"
-        case "Swim": return "swimming"
-        case "Elliptical": return "elliptical"
-        default: return "other"
-        }
-    }
-
-    /// "Chest day", "Upper body", "Run"…
-    private static func name(strength: [GymExercise], cardio: [GymExercise]) -> String {
-        guard !strength.isEmpty else { return cardio.map(\.name).joined(separator: " and ") }
-        var groups: [MuscleGroup] = []
-        for g in strength.compactMap({ $0.muscles.first?.group }) where !groups.contains(g) { groups.append(g) }
-        switch groups.count {
-        case 0: return "Strength workout"
-        case 1: return "\(groups[0].name) day"
-        case 2: return "\(groups[0].name) and \(groups[1].name.lowercased())"
-        default: return groups.contains(.legs) ? "Full body" : "Upper body"
-        }
     }
 }

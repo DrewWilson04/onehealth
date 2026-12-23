@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import PulseCore
 
 /// On-device profile choices made during setup or in Account.
 @MainActor
@@ -26,6 +27,9 @@ final class Profile {
     var tiles: [GlanceTile] { didSet { d.set(tiles.map(\.rawValue), forKey: "profile.tiles") } }
     var acceptedTermsVersion: Int { didSet { d.set(acceptedTermsVersion, forKey: "profile.termsVersion") } }
     var setupComplete: Bool { didSet { d.set(setupComplete, forKey: "profile.setupComplete") } }
+    /// Birthday typed in here, for when Apple Health has none or the wrong one.
+    /// Set it through `AppServices.setBirthday`.
+    var birthday: DayKey? { didSet { d.set(birthday?.description, forKey: "profile.birthday") } }
     /// People whose name the user chose to hide on leaderboards.
     var hiddenPeople: Set<String> { didSet { d.set(Array(hiddenPeople), forKey: "profile.hiddenPeople") } }
 
@@ -35,6 +39,7 @@ final class Profile {
         tiles = (d.stringArray(forKey: "profile.tiles")?.compactMap(GlanceTile.init(rawValue:))) ?? GlanceTile.defaults
         acceptedTermsVersion = d.integer(forKey: "profile.termsVersion")
         setupComplete = d.bool(forKey: "profile.setupComplete")
+        birthday = d.string(forKey: "profile.birthday").flatMap(DayKey.init(string:))
         hiddenPeople = Set(d.stringArray(forKey: "profile.hiddenPeople") ?? [])
     }
 
@@ -44,6 +49,7 @@ final class Profile {
         body = nil
         startTab = .today
         tiles = GlanceTile.defaults
+        birthday = nil
         acceptedTermsVersion = 0
         hiddenPeople = []
         setupComplete = false

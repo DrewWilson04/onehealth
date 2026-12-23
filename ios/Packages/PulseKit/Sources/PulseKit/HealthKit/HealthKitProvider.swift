@@ -176,9 +176,20 @@ public final class HealthKitProvider: DataProvider, @unchecked Sendable {
         store.earliestPermittedSampleDate()
     }
 
-    public func dateOfBirth() -> DateComponents? {
-        try? store.dateOfBirthComponents()
+    private let birthdayLock = NSLock()
+    private var _enteredBirthday: DayKey?
+    /// Birthday typed into the app. Wins over Apple Health, which apps can't edit.
+    public var enteredBirthday: DayKey? {
+        get { birthdayLock.withLock { _enteredBirthday } }
+        set { birthdayLock.withLock { _enteredBirthday = newValue } }
     }
+
+    public func dateOfBirth() -> DateComponents? {
+        if let b = enteredBirthday { return DateComponents(year: b.year, month: b.month, day: b.day) }
+        return healthDateOfBirth()
+    }
+
+    public func healthDateOfBirth() -> DateComponents? { try? store.dateOfBirthComponents() }
 
     /// Activity ring goals/progress for the last `days` days.
     public func activityRings(days: Int, calendar: Calendar) async throws -> [DayKey: ActivityRings] {
