@@ -199,11 +199,16 @@ struct NumberField: View {
             .onAppear { text = shown(value) }
             .onChange(of: text) { _, t in
                 // Only real edits, so 185 lb isn't nudged by unit rounding.
-                if t != shown(value) { value = Double(t.replacingOccurrences(of: ",", with: ".")) }
+                if t != shown(value) { value = number(t) }
             }
             .onChange(of: value) { _, v in
-                if Double(text.replacingOccurrences(of: ",", with: ".")) != v, shown(v) != text, !(v == nil && text.isEmpty) { text = shown(v) }
+                if number(text) != v, shown(v) != text, !(v == nil && text.isEmpty) { text = shown(v) }
             }
+    }
+
+    /// Capped, so a slip of the finger can't overflow a whole number.
+    private func number(_ t: String) -> Double? {
+        Double(t.replacingOccurrences(of: ",", with: ".")).map { min($0, 99_999) }
     }
 
     private func shown(_ v: Double?) -> String {
