@@ -2,8 +2,11 @@
 export const BRAND = {
   name: 'PulseBoard',
   tagline: 'Your Apple Health data, privately in your browser.',
-  /** Shown in the Terms and Privacy Policy (see docs/legal/before-launch.md). Public. */
-  legalName: '',
+  /**
+   * Shown in the Terms and Privacy Policy. Public. Temporary until launch (see
+   * docs/legal/before-launch.md); set supportEmail before publishing the site.
+   */
+  legalName: 'One Health',
   supportEmail: '',
-  governingLaw: '',
+  governingLaw: 'the State of Ohio',
 } as const;

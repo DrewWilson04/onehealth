@@ -1,7 +1,8 @@
 #!/bin/bash
 # One-time setup for a new Mac. Safe to run again.
 #   scripts/setup-mac.sh                       asks for your Team ID and bundle prefix
-#   scripts/setup-mac.sh <TEAM_ID> <PREFIX>    e.g. ABCDE12345 com.yourname
+#   scripts/setup-mac.sh <TEAM_ID> <PREFIX> [SUPPORT_EMAIL]
+#                                              e.g. ABCDE12345 com.yourname me@example.com
 set -euo pipefail
 cd "$(dirname "$0")/../ios"
 
@@ -50,7 +51,14 @@ if [ ! -f Config/Local.xcconfig ] || [ $# -ge 2 ]; then
   [ -n "$PREFIX" ] || read -r -p "Bundle prefix (e.g. com.yourname): " PREFIX
   if ! [[ "$TEAM" =~ ^[A-Z0-9]{10}$ ]]; then echo "That Team ID doesn't look right: $TEAM"; exit 1; fi
   if ! [[ "$PREFIX" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]]; then echo "That prefix doesn't look right: $PREFIX"; exit 1; fi
-  printf 'TEAM_ID = %s\nBUNDLE_ID_PREFIX = %s\n' "$TEAM" "$PREFIX" > Config/Local.xcconfig
+  # Optional. Shown in the app's legal pages; keeps the address already saved here.
+  EMAIL=${3:-$(sed -n 's/^SUPPORT_EMAIL = //p' Config/Local.xcconfig 2>/dev/null || true)}
+  if [ -n "$EMAIL" ] && ! [[ "$EMAIL" =~ ^[^[:space:]/@]+@[^[:space:]/@]+$ ]]; then echo "That email doesn't look right: $EMAIL"; exit 1; fi
+  {
+    printf 'TEAM_ID = %s\nBUNDLE_ID_PREFIX = %s\n' "$TEAM" "$PREFIX"
+    if [ -n "$EMAIL" ]; then printf 'SUPPORT_EMAIL = %s\n' "$EMAIL"; fi
+  } > Config/Local.xcconfig.new
+  mv Config/Local.xcconfig.new Config/Local.xcconfig
 fi
 
 # 4. Generate the project

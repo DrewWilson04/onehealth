@@ -41,6 +41,14 @@ targets:
       - path: ../docs/legal
         includes: [privacy-policy.md, terms-of-service.md]
         buildPhase: resources
+    postCompileScripts:
+      # Shows up on Release builds and archives until the legal details are final.
+      - name: Legal details reminder
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "$CONFIGURATION" = "Release" ] && [ "$LEGAL_DETAILS_FINAL" != "YES" ]; then
+            echo "warning: Before launch, update the temporary legal name, support email and state. See docs/legal/before-launch.md"
+          fi
     dependencies:
       - package: PulseCore
       - package: PulseKit

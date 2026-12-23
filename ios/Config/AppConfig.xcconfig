@@ -27,10 +27,14 @@ PRODUCT_ID_YEARLY = pulseboard.pro.yearly
 SUBSCRIPTION_GROUP_ID = 21580001
 
 // Shown in the Terms and Privacy Policy (see docs/legal/before-launch.md).
-// SUPPORT_EMAIL is public and also turns on "Report name" in competitions.
-LEGAL_NAME =
+// TEMPORARY until launch: fine for the owner and family only. Set the final
+// values, then change LEGAL_DETAILS_FINAL to YES to stop the build reminder.
+// SUPPORT_EMAIL also turns on "Report name" in competitions. While it is a
+// personal address it belongs in Local.xcconfig, not in this public file.
+LEGAL_NAME = One Health
 SUPPORT_EMAIL =
-GOVERNING_LAW =
+GOVERNING_LAW = the State of Ohio
+LEGAL_DETAILS_FINAL = NO
 
 // Public privacy policy page (App Store Connect requires one). The web app
 // serves it at /privacy.html. Note: '//' must be escaped in xcconfig.

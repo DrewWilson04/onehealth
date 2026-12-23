@@ -2,13 +2,15 @@
 
 The app shows `terms-of-service.md` and `privacy-policy.md` from this folder, and the website publishes the same files. These are careful drafts, not legal advice. **Have a lawyer review both before the app is public.** Testing with yourself and a few friends is lower risk, but the documents still need a real contact first.
 
-## Fill in before anyone else uses it
+## Update before anyone besides the owner and family uses it
 
-- [ ] `LEGAL_NAME`: your legal name or company. An LLC keeps app liability separate from you personally; ask the lawyer whether it's worth it.
-- [ ] `SUPPORT_EMAIL`: an address made for this app. It will be public, so don't use your personal one. It also turns on "Report name".
-- [ ] `GOVERNING_LAW`: for example "the State of Texas".
+These are temporary, chosen on December 23, 2026 for testing with family.
 
-Set all three in `ios/Config/AppConfig.xcconfig` for the apps and in `web/src/brand.ts` for the website. Until then the documents say "the developer of PulseBoard".
+- [ ] `LEGAL_NAME` is "One Health". Change it to your legal name or a registered company. An agreement with a name that isn't registered may not protect you. An LLC keeps app liability separate from you personally; ask the lawyer whether it's worth it.
+- [ ] `SUPPORT_EMAIL` is the owner's personal address, kept in `ios/Config/Local.xcconfig` on their Mac so it isn't in this public repository. Change it to an address made for this app, and put that one in `AppConfig.xcconfig`. It also turns on "Report name".
+- [ ] `GOVERNING_LAW` is "the State of Ohio". Confirm it with the lawyer.
+- [ ] Set the same three values in `web/src/brand.ts` before publishing the website. Its email is blank for now.
+- [ ] Set `LEGAL_DETAILS_FINAL = YES` in `ios/Config/AppConfig.xcconfig`. Until then, every Release build shows a reminder.
 
 ## Apple rules to settle before the App Store
 
