@@ -1,7 +1,7 @@
 name: iOS build
 
-# Compiles the iPhone app, widgets and watch app. No signing, so nothing here
-# needs a Team ID or certificates.
+# Compiles the iPhone app, widgets and watch app for the simulator, then takes
+# screenshots with example data. Needs no Team ID or certificates.
 on:
   push:
     paths: ['ios/**', 'docs/legal/**', '.github/workflows/ios.yml']
@@ -34,9 +34,32 @@ jobs:
           set -o pipefail
           xcodebuild -project PulseBoard.xcodeproj -scheme PulseBoard \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 && echo "BUILD OK" || {
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build > build.log 2>&1 && echo "BUILD OK" || {
               echo "BUILD FAILED"
               grep -E "error:" build.log | sort -u | sed "s#$GITHUB_WORKSPACE/##" | head -100
               tail -20 build.log
               exit 1
             }
+      - name: Screenshots
+        run: |
+          cd ios
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          phones = [p for r in sorted(d) if 'iOS' in r for p in d[r] if p['name'].startswith('iPhone') and 'Pro' in p['name'] and 'Max' not in p['name']]
+          print(phones[-1]['udid'])")
+          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b >/dev/null
+          APP=$(find build/DerivedData/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
+          ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p shots
+          shot() { sleep "$2"; xcrun simctl io "$UDID" screenshot "shots/$1.png" >/dev/null 2>&1; sips -Z 1400 "shots/$1.png" >/dev/null; }
+          xcrun simctl launch "$UDID" "$ID"; shot setup 25
+          for tab in today gym challenges account; do
+            xcrun simctl terminate "$UDID" "$ID" || true
+            xcrun simctl launch "$UDID" "$ID" -demoTab $tab; shot $tab 12
+          done
+          xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "PulseBoard" AND messageType == fault' --style compact | tail -15 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: ios/shots, retention-days: 7, if-no-files-found: ignore }

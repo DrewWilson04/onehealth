@@ -19,8 +19,10 @@ fi
 XCODE=$(xcodebuild -version | awk 'NR==1 {print $2}')
 if [ "${XCODE%%.*}" -lt 26 ]; then echo "This project needs Xcode 26 or later. You have $XCODE."; exit 1; fi
 echo "Xcode $XCODE"
+# Xcode lists platforms it hasn't downloaded, so look for the installed ones.
+RUNTIMES=$(xcrun simctl list runtimes)
 for platform in iOS watchOS; do
-  if ! xcodebuild -showsdks | grep -q "^[[:space:]]*$platform "; then
+  if ! grep -q "^$platform " <<<"$RUNTIMES"; then
     echo "Downloading $platform support for Xcode (several GB)…"
     xcodebuild -downloadPlatform "$platform"
   fi

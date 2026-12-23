@@ -15,6 +15,9 @@ struct PulseBoardApp: App {
                 .environment(AppServices.shared.settings)
                 .environment(AppServices.shared.entitlements)
                 .environment(AppServices.shared.ai)
+                #if DEBUG
+                .task { await DemoMode.prepareIfRequested() }
+                #endif
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { AppServices.shared.didBecomeActive() }
