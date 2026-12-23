@@ -35,23 +35,57 @@ struct FoodLookup: Sendable {
         return k.isEmpty ? "DEMO_KEY" : k
     }
 
-    func search(_ text: String) async throws -> [FoodItem] {
-        let q = FoodQuery(text)
-        guard !q.terms.isEmpty else { return [] }
-        async let whole = result { try USDAFoods.decode(try await load(USDAFoods.searchURL(q.terms, branded: false, key: usdaKey, limit: 20))) }
-        async let packaged = result { try USDAFoods.decode(try await load(USDAFoods.searchURL(q.terms, branded: true, key: usdaKey))) }
-        let answers = await [whole, packaged]
-        let usda = answers.flatMap { (try? $0.get()) ?? [] }
-        let found = q.rank(usda)
-        if found.prefix(5).contains(where: q.isAnswered) { return found }
+    struct Results: Sendable {
+        var matches: [FoodMatch] = []
+        /// Set when only one database answered, so nothing could be confirmed.
+        var note: String?
+    }
 
-        // Not in the US database, or it's unavailable: ask the worldwide one too.
-        do {
-            return q.rank(try OpenFoodFacts.decodeSearch(try await load(OpenFoodFacts.searchURL(q.terms))) + usda)
-        } catch {
-            // If the first database worked, show what it had, even if that's nothing.
-            if answers.contains(where: { (try? $0.get()) != nil }) { return found }
-            throw error
+    /// Asks both databases at once and compares their answers.
+    func search(_ text: String) async throws -> Results {
+        let q = FoodQuery(text)
+        guard !q.terms.isEmpty else { return Results() }
+        async let us = usda(q.terms)
+        async let world = worldwide(q.terms)
+        let (a, b) = await (us, world)
+        if let e = a.error, b.error != nil { throw e }
+        var out = Results(matches: q.combine(usda: a.foods, openFoodFacts: b.foods))
+        if a.error != nil { out.note = "USDA didn't answer, so these are from Open Food Facts only." }
+        if b.error != nil { out.note = "Open Food Facts didn't answer, so these are from USDA only." }
+        return out
+    }
+
+    /// Answers kept while the app is open, so changing only the amount doesn't
+    /// use up another lookup.
+    private actor Cache {
+        private var kept: [String: [FoodItem]] = [:]
+        func get(_ k: String) -> [FoodItem]? { kept[k] }
+        func set(_ k: String, _ v: [FoodItem]) {
+            if kept.count >= 60 { kept.removeAll() }
+            kept[k] = v
+        }
+    }
+    private static let cache = Cache()
+
+    /// Whole and packaged foods. `error` is set only when both lookups failed.
+    private func usda(_ terms: String) async -> (foods: [FoodItem], error: Error?) {
+        if let hit = await Self.cache.get("usda " + terms) { return (hit, nil) }
+        async let whole = result { try USDAFoods.decode(try await load(USDAFoods.searchURL(terms, branded: false, key: usdaKey, limit: 20))) }
+        async let packaged = result { try USDAFoods.decode(try await load(USDAFoods.searchURL(terms, branded: true, key: usdaKey))) }
+        let answers = await [whole, packaged]
+        let foods = answers.flatMap { (try? $0.get()) ?? [] }
+        let errors = answers.compactMap { a -> Error? in if case .failure(let e) = a { return e } else { return nil } }
+        if errors.isEmpty { await Self.cache.set("usda " + terms, foods) }
+        return (foods, errors.count == answers.count ? errors.first : nil)
+    }
+
+    private func worldwide(_ terms: String) async -> (foods: [FoodItem], error: Error?) {
+        if let hit = await Self.cache.get("off " + terms) { return (hit, nil) }
+        switch await result({ try OpenFoodFacts.decodeSearch(try await load(OpenFoodFacts.searchURL(terms))) }) {
+        case .success(let foods):
+            await Self.cache.set("off " + terms, foods)
+            return (foods, nil)
+        case .failure(let e): return ([], e)
         }
     }
 

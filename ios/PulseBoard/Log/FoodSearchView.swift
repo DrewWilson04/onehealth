@@ -10,14 +10,14 @@ struct FoodSearchView: View {
     /// Called after something was saved.
     var onSaved: () -> Void
 
-    private enum Step: Hashable { case scan, typeIn, portion(FoodItem) }
+    private enum Step: Hashable { case scan, typeIn, portion(FoodItem, String) }
 
     @Environment(\.dismiss) private var dismiss
     @State private var path: [Step] = []
     @State private var text = ""
     /// The text the results are for.
     @State private var searched = ""
-    @State private var results: [FoodItem] = []
+    @State private var results: [FoodMatch] = []
     @State private var searching = false
     @State private var message: String?
     @State private var started = false
@@ -41,11 +41,11 @@ struct FoodSearchView: View {
                         .accessibilityLabel("Scan a barcode")
                     }
                     if text != searched, !text.trimmingCharacters(in: .whitespaces).isEmpty {
-                        Button("Find nutrition") { search() }.buttonStyle(PrimaryButtonStyle()).disabled(searching)
+                        Button("Find food") { search() }.buttonStyle(PrimaryButtonStyle()).disabled(searching)
                     }
                     if searching { ProgressView("Looking it up…").frame(maxWidth: .infinity).padding(.vertical, 24) }
                     if let message { Text(message).font(.subheadline).foregroundStyle(Midnight.secondary) }
-                    if !results.isEmpty { list }
+                    if !results.isEmpty, text == searched { list }
                     Button("Type it in yourself") { path.append(.typeIn) }.buttonStyle(PillButtonStyle())
                     FoodCredits()
                 }
@@ -58,9 +58,9 @@ struct FoodSearchView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .navigationDestination(for: Step.self) { step in
                 switch step {
-                case .scan: BarcodeScanView { path.append(.portion($0)) } onTypeIn: { path.append(.typeIn) }
+                case .scan: BarcodeScanView { path.append(.portion($0, "")) } onTypeIn: { path.append(.typeIn) }
                 case .typeIn: FoodLogView(name: FoodQuery(text).terms) { onSaved() }
-                case .portion(let f): FoodPortionView(food: f, query: FoodQuery(searched)) { dismiss(); onSaved() }
+                case .portion(let f, let typed): FoodPortionView(food: f, query: FoodQuery(typed)) { dismiss(); onSaved() }
                 }
             }
         }
@@ -79,32 +79,12 @@ struct FoodSearchView: View {
     private var list: some View {
         let q = FoodQuery(searched)
         return VStack(spacing: 0) {
-            ForEach(results) { f in
-                if f.id != results.first?.id { Divider().overlay(Midnight.divider).padding(.horizontal, 16) }
-                Button { path.append(.portion(f)) } label: { row(f, q) }.buttonStyle(.plain)
+            ForEach(results) { m in
+                if m.id != results.first?.id { Divider().overlay(Midnight.divider).padding(.horizontal, 16) }
+                Button { path.append(.portion(m.food, searched)) } label: { FoodRow(match: m, query: q) }.buttonStyle(.plain)
             }
         }
         .background(Midnight.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-
-    private func row(_ f: FoodItem, _ q: FoodQuery) -> some View {
-        let amount = q.portion(of: f)
-        let n = f.nutrients(amount: amount)
-        return HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(f.name).font(.subheadline.weight(.semibold)).foregroundStyle(Midnight.text).multilineTextAlignment(.leading)
-                if let b = f.brand { Text(b).font(.footnote).foregroundStyle(Midnight.secondary) }
-                Text(FoodFormat.amount(amount, of: f)).font(.footnote).foregroundStyle(Midnight.secondary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 3) {
-                Text("\(Int(n.kcal.rounded())) kcal").font(.subheadline.weight(.bold)).foregroundStyle(Midnight.text)
-                Text("\(FoodFormat.grams(n.protein)) protein").font(.footnote).foregroundStyle(Midnight.secondary)
-            }
-        }
-        .padding(16)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 
     private func search() {
@@ -116,11 +96,45 @@ struct FoodSearchView: View {
         Task {
             defer { searching = false }
             do {
-                results = try await FoodLookup.shared.search(t)
+                let found = try await FoodLookup.shared.search(t)
+                results = found.matches
                 searched = text
+                message = found.note
                 if results.isEmpty { message = "Nothing found for “\(t)”. Try fewer words, or the brand name." }
             } catch { message = error.localizedDescription }
         }
+    }
+}
+
+/// One food in a list, with the amount that was typed and who vouches for it.
+struct FoodRow: View {
+    let match: FoodMatch
+    let query: FoodQuery
+
+    var body: some View {
+        let food = match.food
+        let amount = query.portion(of: food)
+        let n = food.nutrients(amount: amount)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(food.name).font(.subheadline.weight(.semibold)).foregroundStyle(Midnight.text).multilineTextAlignment(.leading)
+                if let b = food.brand { Text(b).font(.footnote).foregroundStyle(Midnight.secondary) }
+                Text(FoodFormat.amount(amount, of: food)).font(.footnote).foregroundStyle(Midnight.secondary)
+                if match.isConfirmed {
+                    Label("Both databases agree", systemImage: "checkmark.seal.fill").font(.caption.weight(.semibold)).foregroundStyle(Midnight.accent)
+                } else {
+                    Text(food.source == .usda ? "USDA" : "Open Food Facts").font(.caption).foregroundStyle(Midnight.tertiary)
+                }
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 3) {
+                Text("\(Int(n.kcal.rounded())) kcal").font(.subheadline.weight(.bold)).foregroundStyle(Midnight.text)
+                Text("\(FoodFormat.grams(n.protein)) protein").font(.footnote).foregroundStyle(Midnight.secondary)
+            }
+        }
+        .padding(16)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
