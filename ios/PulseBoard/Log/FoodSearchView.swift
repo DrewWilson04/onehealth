@@ -132,8 +132,8 @@ enum FoodFormat {
         let unit = f.unit == .milliliter ? "ml" : "g"
         guard let one = f.servingAmount, one > 0 else { return "\(Int(a.rounded())) \(unit)" }
         let n = a / one
-        // Labels often include the weight already: "1 bottle (340 ml)".
-        let hasWeight = f.unit == .serving || f.servingText?.contains(where: { "(gG".contains($0) }) == true && f.servingText?.contains("(") == true
+        // Labels often include the weight already: "1 bottle (340 ml)", "340g".
+        let hasWeight = f.unit == .serving || f.servingText?.range(of: #"\d\s*(g|ml)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
         if abs(n - 1) < 0.001 { return (f.servingText ?? "1 serving") + (hasWeight ? "" : " (\(Int(one.rounded())) \(unit))") }
         if f.unit == .serving || abs(n * 2 - (n * 2).rounded()) < 0.001 {
             return "\(n.formatted(.number.precision(.fractionLength(0...1)))) servings" + (f.unit == .serving ? "" : " (\(Int(a.rounded())) \(unit))")

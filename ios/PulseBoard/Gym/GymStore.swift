@@ -113,7 +113,8 @@ final class GymStore {
         if !deleted.isEmpty {
             await services.didWrite(WorkoutRecorder.writtenMetrics)
             await refresh(services: services)
-            hidden.subtract(deleted)
+            // Keep hiding any the local copy of Apple Health hasn't dropped yet.
+            hidden.subtract(deleted.subtracting(fromHealth.flatMap(\.allHealthIDs)))
             rebuild()
         }
         await services.refreshConsistency()

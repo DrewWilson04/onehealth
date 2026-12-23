@@ -27,14 +27,12 @@ private struct BarcodeCamera: UIViewControllerRepresentable {
     @MainActor
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
         var onCode: (String) -> Void
-        private var last: String?
         init(onCode: @escaping (String) -> Void) { self.onCode = onCode }
 
         func dataScanner(_ scanner: DataScannerViewController, didAdd added: [RecognizedItem], allItems: [RecognizedItem]) {
             for item in added {
                 guard case .barcode(let b) = item, let raw = b.payloadStringValue,
-                      let code = b.observation.symbology == .upce ? Barcode.normalizeUPCE(raw) : Barcode.normalize(raw), code != last else { continue }
-                last = code
+                      let code = b.observation.symbology == .upce ? Barcode.normalizeUPCE(raw) : Barcode.normalize(raw) else { continue }
                 onCode(code)
                 return
             }
@@ -52,6 +50,10 @@ struct BarcodeScanView: View {
     @State private var typed = ""
     @State private var looking = false
     @State private var message: String?
+    /// The camera is off while another screen is on top.
+    @State private var visible = true
+    /// So coming back doesn't open the product still in view.
+    @State private var lastFound: String?
 
     var body: some View {
         ScrollView {
@@ -59,7 +61,9 @@ struct BarcodeScanView: View {
                 switch camera {
                 case .asking: ProgressView().frame(maxWidth: .infinity, minHeight: 280)
                 case .on:
-                    BarcodeCamera(onCode: look)
+                    Group {
+                        if visible { BarcodeCamera { if $0 != lastFound { look($0) } } } else { Midnight.raised }
+                    }
                         .frame(height: 280)
                         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                         .overlay { if looking { ProgressView().controlSize(.large).padding(24).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18)) } }
@@ -90,6 +94,8 @@ struct BarcodeScanView: View {
         .background(Midnight.sheet.ignoresSafeArea())
         .navigationTitle("Scan a barcode")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
         .task {
             guard DataScannerViewController.isSupported else { camera = .off; return }
             camera = await AVCaptureDevice.requestAccess(for: .video) && DataScannerViewController.isAvailable ? .on : .off
@@ -103,7 +109,12 @@ struct BarcodeScanView: View {
         Task {
             defer { looking = false }
             do {
-                if let f = try await FoodLookup.shared.product(barcode: code) { onFound(f) } else { message = "No nutrition found for \(code)." }
+                if let f = try await FoodLookup.shared.product(barcode: code) {
+                    lastFound = code
+                    onFound(f)
+                } else {
+                    message = "No nutrition found for \(code)."
+                }
             } catch { message = error.localizedDescription }
         }
     }

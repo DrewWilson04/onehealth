@@ -101,7 +101,7 @@ struct WorkoutEditView: View {
         }
         var w = draft
         w.name = w.name.trimmingCharacters(in: .whitespaces)
-        w.exercises = exercises.isEmpty ? original.exercises : exercises
+        w.exercises = exercises.isEmpty ? original.exercises.filter { Self.isPlaceholder($0, original) } : exercises
         // "Strength Training" becomes "Chest day" once we know what it was.
         if w.name.isEmpty || (w.name == original.name && w.name == WorkoutStyle.name(original.activityType ?? "") && original.strength.isEmpty && !w.strength.isEmpty) {
             w.name = WorkoutRecorder.name(w.exercises)

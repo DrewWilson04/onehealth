@@ -41,6 +41,8 @@ Requirements:
 
 You can also open `ios/PulseBoard.xcodeproj` and press Run. HealthKit background delivery doesn't work in the Simulator, so use a real iPhone.
 
+**Food search** works right away with a shared test key that allows only a few lookups a day. For normal use, get a free key at [fdc.nal.usda.gov](https://fdc.nal.usda.gov/api-key-signup) and add `FDC_API_KEY = yourkey` to `ios/Config/Local.xcconfig`. Never commit it. Barcodes and Open Food Facts results don't need a key.
+
 The project file is generated from `ios/project.yml` and is not committed. The install script regenerates it; if you use Xcode directly, run `scripts/setup-mac.sh` again after adding or removing files. To rename the app, change `APP_NAME` in `ios/Config/AppConfig.xcconfig`. The **iOS build** job on GitHub compiles every push.
 
 ### Signing & capabilities
@@ -97,7 +99,7 @@ All gating goes through `EntitlementService` (PulseCore) and is implemented by `
 3. **Privacy.**
    - Work through `docs/legal/before-launch.md`. The privacy policy and terms live in `docs/legal`; the apps show them and the web app serves them at `/privacy.html` and `/terms.html`.
    - Set `PRIVACY_POLICY_URL` in `AppConfig.xcconfig`.
-   - App Privacy questionnaire: **Data Not Collected**, because nothing leaves the device in this phase.
+   - App Privacy questionnaire: start from **Data Not Collected**, and recheck it for competitions and food lookups (see `docs/legal/before-launch.md`).
 4. **Paid Apps agreement.** Accept it in Business, otherwise products won't load in TestFlight.
 5. **CloudKit.** Deploy the CloudKit schema to Production (see above).
 

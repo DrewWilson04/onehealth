@@ -54,9 +54,11 @@ if [ ! -f Config/Local.xcconfig ] || [ $# -ge 2 ]; then
   # Optional. Shown in the app's legal pages; keeps the address already saved here.
   EMAIL=${3:-$(sed -n 's/^SUPPORT_EMAIL = //p' Config/Local.xcconfig 2>/dev/null || true)}
   if [ -n "$EMAIL" ] && ! [[ "$EMAIL" =~ ^[^[:space:]/@]+@[^[:space:]/@]+$ ]]; then echo "That email doesn't look right: $EMAIL"; exit 1; fi
+  FOOD_KEY=$(sed -n 's/^FDC_API_KEY = //p' Config/Local.xcconfig 2>/dev/null || true)
   {
     printf 'TEAM_ID = %s\nBUNDLE_ID_PREFIX = %s\n' "$TEAM" "$PREFIX"
     if [ -n "$EMAIL" ]; then printf 'SUPPORT_EMAIL = %s\n' "$EMAIL"; fi
+    if [ -n "$FOOD_KEY" ]; then printf 'FDC_API_KEY = %s\n' "$FOOD_KEY"; fi
   } > Config/Local.xcconfig.new
   mv Config/Local.xcconfig.new Config/Local.xcconfig
 fi
