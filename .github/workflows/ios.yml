@@ -1,0 +1,42 @@
+name: iOS build
+
+# Compiles the iPhone app, widgets and watch app. No signing, so nothing here
+# needs a Team ID or certificates.
+on:
+  push:
+    paths: ['ios/**', 'docs/legal/**', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', 'docs/legal/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+      - name: Generate project
+        run: cd ios && xcodegen
+      - name: Build
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild -project PulseBoard.xcodeproj -scheme PulseBoard \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 && echo "BUILD OK" || {
+              echo "BUILD FAILED"
+              grep -E "error:" build.log | sort -u | sed "s#$GITHUB_WORKSPACE/##" | head -100
+              tail -20 build.log
+              exit 1
+            }

@@ -37,6 +37,10 @@ targets:
     sources:
       - path: PulseBoard
       - path: Shared
+      # Shown in the app; the web app publishes the same files.
+      - path: ../docs/legal
+        includes: [privacy-policy.md, terms-of-service.md]
+        buildPhase: resources
     dependencies:
       - package: PulseCore
       - package: PulseKit
@@ -92,6 +96,9 @@ targets:
         PBProductYearly: $(PRODUCT_ID_YEARLY)
         PBSubscriptionGroupID: $(SUBSCRIPTION_GROUP_ID)
         PBPrivacyPolicyURL: $(PRIVACY_POLICY_URL)
+        PBLegalName: $(LEGAL_NAME)
+        PBSupportEmail: $(SUPPORT_EMAIL)
+        PBGoverningLaw: $(GOVERNING_LAW)
     scheme:
       storeKitConfiguration: PulseBoard.storekit
       gatherCoverageData: true

@@ -231,6 +231,16 @@ public final class SettingsStore {
     public func challengeConfigs<T: Decodable>(_ type: T.Type) -> [T] { all(T.self, prefix: Keys.challengePrefix) }
     public func saveChallengeConfig<T: Encodable>(_ v: T, id: String) { set(v, key: Keys.challengePrefix + id) }
 
+    /// Deletes every setting on this device and in the user's private iCloud.
+    public func eraseAll() {
+        for c in [synced, local] {
+            let ctx = c.mainContext
+            ((try? ctx.fetch(FetchDescriptor<SettingRecord>())) ?? []).forEach(ctx.delete)
+            try? ctx.save()
+        }
+        reload()
+    }
+
     // MARK: Remote changes
 
     private func observeRemoteChanges() {

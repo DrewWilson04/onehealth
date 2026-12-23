@@ -234,6 +234,13 @@ public actor IngestionEngine {
         }
     }
 
+    /// Stops all HealthKit observation (used when the user erases their data).
+    public func stopObservers() async {
+        observerQueries.forEach(provider.store.stop)
+        observerQueries = []
+        try? await provider.store.disableAllBackgroundDelivery()
+    }
+
     /// Foreground refresh of every metric (cheap: anchored deltas only).
     public func refreshAll() async {
         for m in orderedMetrics {
@@ -318,7 +325,7 @@ public actor IngestionEngine {
     }
 
     func notifyChanged(_ days: Set<DayKey>, _ metrics: Set<MetricID>) async {
-        await MainActor.run { status.dataRevision += 1 }
+        await MainActor.run { status.dataChanged() }
         if let onDataChanged { await onDataChanged(days, metrics) }
     }
 
@@ -328,7 +335,7 @@ public actor IngestionEngine {
         await MainActor.run {
             status.phase = p
             if p == .complete { status.progress = 1; status.currentMetric = nil }
-            status.dataRevision += 1
+            status.dataChanged()
         }
     }
 
@@ -353,7 +360,7 @@ public actor IngestionEngine {
         await MainActor.run {
             status.progress = p
             status.oldestIngested = oldestIngested
-            status.dataRevision += 1
+            status.dataChanged()
         }
     }
 }

@@ -46,7 +46,7 @@ export function App() {
 
   const updateSettings = async (s: Settings) => { await saveSettings(s); setSettings(s); setRevision((r) => r + 1); };
   const state: AppState = { info, settings, today: snapshotDay(info), revision, reload, updateSettings, lastFile, setLastFile };
-  const page = !info && route[0] !== 'privacy' && route[0] !== 'settings' ? 'import' : route[0];
+  const page = !info && route[0] !== 'privacy' && route[0] !== 'terms' && route[0] !== 'settings' ? 'import' : route[0];
 
   const tabs: [string, string][] = [['dashboard', 'Today'], ['section/activity', 'Activity'], ['section/sleep', 'Sleep'], ['section/heart', 'Heart'], ['section/body', 'Body'], ['patterns', 'Patterns'], ['import', 'Import'], ['settings', 'Settings']];
 
@@ -71,7 +71,7 @@ export function App() {
           </div>
         )}
         {!loaded ? <p className="muted">Loading…</p> : <Page route={page === 'import' ? ['import'] : route} />}
-        <p className="disclaimer">{BRAND.name} is not a medical device and does not provide medical advice. Scores are our own estimates, not equivalent to WHOOP, Garmin or Oura scores. <a href={href('privacy')}>Privacy</a></p>
+        <p className="disclaimer">{BRAND.name} is not a medical device and does not provide medical advice. Scores are our own estimates, not equivalent to WHOOP, Garmin or Oura scores. <a href={href('terms')}>Terms</a> · <a href={href('privacy')}>Privacy</a></p>
       </main>
     </Ctx.Provider>
   );
@@ -87,6 +87,7 @@ function Page({ route }: { route: string[] }) {
     case 'score': return <ScoreDetail kind={route[1] as ScoreKind} />;
     case 'patterns': return <PatternsView />;
     case 'settings': return <SettingsView />;
+    case 'terms': return <section className="panel"><iframe title="Terms of Service" src="./terms.html" style={{ width: '100%', height: '70vh', border: 0 }} /></section>;
     case 'privacy': return <section className="panel"><iframe title="Privacy policy" src="./privacy.html" style={{ width: '100%', height: '70vh', border: 0 }} /></section>;
     default: return <Dashboard />;
   }

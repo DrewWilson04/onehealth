@@ -28,21 +28,20 @@ Requirements:
 - iOS / iPadOS 26+ and watchOS 26+ (the latest two major versions)
 - A paid Apple Developer account
 
-1. Install XcodeGen once. The `.xcodeproj` is generated from `ios/project.yml` and is not committed.
+1. Install Xcode from the App Store and open it once. Choose iOS and watchOS when it asks what to install.
+2. In the project folder, run the setup script. It asks for your Team ID and bundle prefix, saves them in `ios/Config/Local.xcconfig` (ignored by git), and creates the Xcode project.
    ```sh
-   brew install xcodegen
+   scripts/setup-mac.sh
    ```
-2. Edit `ios/Config/AppConfig.xcconfig`:
-   - `TEAM_ID`: your Team ID, from Xcode → Settings → Accounts, or developer.apple.com → Membership.
-   - `BUNDLE_ID_PREFIX`: for example `com.yourname`.
-   - `APP_NAME` (optional): renames the app everywhere.
-3. Generate and open the project:
+3. In Xcode, open Settings → Accounts and add your Apple Account.
+4. Connect your iPhone, unlock it, tap Trust, and turn on Settings → Privacy & Security → Developer Mode. Then build and install:
    ```sh
-   cd ios && xcodegen && open PulseBoard.xcodeproj
+   scripts/install-on-iphone.sh
    ```
-4. Select the **PulseBoard** scheme and a real iPhone (HealthKit background delivery doesn't run in the Simulator), then press Run.
 
-Re-run `xcodegen` whenever you add or remove files or change `project.yml`.
+You can also open `ios/PulseBoard.xcodeproj` and press Run. HealthKit background delivery doesn't work in the Simulator, so use a real iPhone.
+
+The project file is generated from `ios/project.yml` and is not committed. The install script regenerates it; if you use Xcode directly, run `scripts/setup-mac.sh` again after adding or removing files. To rename the app, change `APP_NAME` in `ios/Config/AppConfig.xcconfig`. The **iOS build** job on GitHub compiles every push.
 
 ### Signing & capabilities
 `project.yml` declares the entitlements below. With automatic signing, Xcode registers the App IDs, App Group and iCloud container the first time you build for a device.
@@ -96,7 +95,7 @@ All gating goes through `EntitlementService` (PulseCore) and is implemented by `
    - The product IDs must match the table above, or change them in `AppConfig.xcconfig` and `PulseBoard.storekit`.
    - Set the prices, and add an **Introductory Offer → Free → 1 month** to each.
 3. **Privacy.**
-   - Enter a hosted privacy-policy URL. A placeholder lives in `docs/privacy-policy.md` and is served by the web app at `/privacy.html`.
+   - Work through `docs/legal/before-launch.md`. The privacy policy and terms live in `docs/legal`; the apps show them and the web app serves them at `/privacy.html` and `/terms.html`.
    - Set `PRIVACY_POLICY_URL` in `AppConfig.xcconfig`.
    - App Privacy questionnaire: **Data Not Collected**, because nothing leaves the device in this phase.
 4. **Paid Apps agreement.** Accept it in Business, otherwise products won't load in TestFlight.

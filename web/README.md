@@ -51,7 +51,7 @@ The workflow `.github/workflows/web.yml` tests, builds and deploys `web/dist` on
 2. Push to `main`, or run the workflow manually. The site appears at `https://<user>.github.io/<repo>/`.
 
 ### Privacy policy URL
-`/privacy.html` is a placeholder policy. Its URL can serve as `PRIVACY_POLICY_URL` for the iOS app and App Store Connect, after you review the text.
+`/privacy.html` and `/terms.html` are generated from `docs/legal`. The privacy URL can serve as `PRIVACY_POLICY_URL` for the iOS app and App Store Connect, after you review the text.
 
 ## Browser support
 You need a recent browser with `DecompressionStream('deflate-raw')`, module Web Workers and IndexedDB:

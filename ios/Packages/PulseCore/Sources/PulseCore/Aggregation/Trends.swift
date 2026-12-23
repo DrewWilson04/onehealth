@@ -143,6 +143,22 @@ public enum Trends {
         return out
     }
 
+    /// Last 7 days against the (up to) 30 days before them. Totals such as
+    /// steps skip today, which isn't over yet. Nil until both sides have at
+    /// least three days of data.
+    public static func recentVsBaseline(_ daily: [DailyAggregate], metric: MetricType, today: DayKey) -> PeriodComparison? {
+        let isSum = [.sum, .durationMinutes, .count].contains(metric.dailyStatistic) && metric.id != .sleep
+        let end = isSum ? today.addingDays(-1) : today
+        let start = end.addingDays(-6)
+        func values(_ from: DayKey, _ to: DayKey) -> [Double] {
+            daily.filter { $0.period == .day && $0.day >= from && $0.day <= to }.compactMap { value($0, metric: metric) }
+        }
+        let recent = values(start, end), before = values(start.addingDays(-30), start.addingDays(-1))
+        guard recent.count >= 3, before.count >= 3 else { return nil }
+        return PeriodComparison(current: recent.reduce(0, +) / Double(recent.count), previous: before.reduce(0, +) / Double(before.count),
+                                currentDays: recent.count, previousDays: before.count)
+    }
+
     /// "This week vs last week" (or month / year) using the same number of
     /// elapsed days in both periods, so a Wednesday compares Mon–Wed vs Mon–Wed.
     /// Sum metrics compare the average per day; discrete compare the mean.

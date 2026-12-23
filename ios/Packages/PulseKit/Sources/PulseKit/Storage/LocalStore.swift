@@ -15,9 +15,13 @@ public enum HealthCache {
         if inMemory {
             config = ModelConfiguration("HealthCache", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         } else {
-            let dir = URL.applicationSupportDirectory.appending(path: "HealthCache", directoryHint: .isDirectory)
+            var dir = URL.applicationSupportDirectory.appending(path: "HealthCache", directoryHint: .isDirectory)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
                                                      attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+            // Health data stays out of iCloud backups; it can be re-read from Apple Health.
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? dir.setResourceValues(values)
             config = ModelConfiguration("HealthCache", schema: schema, url: dir.appending(path: "health.store"),
                                         cloudKitDatabase: .none)
         }
@@ -173,6 +177,15 @@ public actor LocalStore {
         try modelContext.delete(model: AggregateRecord.self)
         try modelContext.delete(model: ScoreRecord.self)
         try modelContext.delete(model: SyncStateRecord.self)
+        try modelContext.save()
+    }
+
+    /// Deletes everything this app stored locally, including food history and
+    /// custom metrics (which exist nowhere else).
+    public func eraseEverything() throws {
+        try resetAll()
+        try modelContext.delete(model: CustomMetricRecord.self)
+        try modelContext.delete(model: FoodLogRecord.self)
         try modelContext.save()
     }
 

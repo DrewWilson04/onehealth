@@ -120,34 +120,3 @@ struct GoalEditor: View {
         }
     }
 }
-
-/// Dashboard card: up to four goals as rings with streak flames.
-struct GoalsCardView: View {
-    let rows: [GoalsModel.Row]
-    var body: some View {
-        CardContainer(tint: Theme.orange) {
-            VStack(alignment: .leading, spacing: 10) {
-                Label("Goals", systemImage: "target").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.orange)
-                if rows.isEmpty {
-                    Text("Add goals in Settings → Goals").font(.subheadline).foregroundStyle(.secondary)
-                }
-                HStack(alignment: .top) {
-                    ForEach(rows.prefix(4)) { r in
-                        VStack(spacing: 4) {
-                            RingsView(rings: [.init(id: r.id, label: r.metric.displayName, progress: r.streak.progress, color: Theme.accent(r.metric.section))], lineWidth: 6)
-                                .frame(width: 48, height: 48)
-                                .overlay { Image(systemName: r.metric.symbol).font(.caption).foregroundStyle(Theme.accent(r.metric.section)) }
-                            Text(r.metric.displayName).font(.caption2).lineLimit(1)
-                            if r.streak.current > 0 {
-                                Label("\(r.streak.current)", systemImage: "flame.fill").font(.caption2.monospacedDigit()).foregroundStyle(Theme.orange)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(r.metric.displayName), \(Int(r.streak.progress * 100)) percent, streak \(r.streak.current)")
-                    }
-                }
-            }
-        }
-    }
-}

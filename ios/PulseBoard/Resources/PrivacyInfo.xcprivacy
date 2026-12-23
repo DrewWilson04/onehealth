@@ -8,7 +8,7 @@
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<!-- Nothing is collected: health data is processed on device and never
-	     transmitted to us or third parties (see /docs/privacy-policy.md).
+	     transmitted to us or third parties (see /docs/legal/privacy-policy.md).
 	     If a server-backed challenge service ships later, declare
 	     NSPrivacyCollectedDataTypeFitness (linked, app functionality) here. -->
 	<key>NSPrivacyCollectedDataTypes</key>

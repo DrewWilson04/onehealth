@@ -3,6 +3,13 @@ import Observation
 import CloudKit
 import PulseCore
 
+/// What friends see next to a name: the consistency streak. Shared only while
+/// the user has streak sharing turned on.
+public struct FriendProfile: Hashable, Sendable {
+    public var participantID: String
+    public var streak: Int
+}
+
 /// A friends competition stored in a CloudKit record zone owned by its creator
 /// and shared zone-wide (anyone with the invite link can join).
 public struct FriendCompetition: Identifiable, Hashable {
@@ -13,6 +20,11 @@ public struct FriendCompetition: Identifiable, Hashable {
     public var isOwner: Bool
     public var shareURL: URL?
     public var scores: [FriendScore]
+    public var profiles: [FriendProfile] = []
+
+    public func streak(of participantID: String) -> Int? {
+        profiles.first { $0.participantID == participantID }.map(\.streak)
+    }
 
     var zoneID: CKRecordZone.ID { CKRecordZone.ID(zoneName: zoneName, ownerName: ownerName) }
 
@@ -24,7 +36,9 @@ public struct FriendCompetition: Identifiable, Hashable {
 /// What is shared: the competition settings, each participant's chosen display
 /// name, and ONE number per day (their value for the competition's metric),
 /// computed on-device from measured data (manual entries and estimated values
-/// are excluded). Raw health samples, sources and devices never leave the phone.
+/// are excluded). If the user turns on streak sharing, their consistency streak
+/// (a number of days) too. Raw health samples, sources and devices never leave
+/// the phone.
 ///
 /// NOTE (App Review 5.1.3(ii)): these daily totals are derived from health
 /// data and stored in iCloud. This was chosen deliberately for TestFlight with
@@ -49,19 +63,27 @@ public final class FriendsService {
         didSet { UserDefaults.standard.set(displayName, forKey: Self.nameKey) }
     }
 
+    /// Opt-in: show my consistency streak to people in my competitions.
+    public var sharesStreak: Bool {
+        didSet { UserDefaults.standard.set(sharesStreak, forKey: Self.streakKey) }
+    }
+
     @ObservationIgnored private let container: CKContainer?
     @ObservationIgnored private var lastUpload: Date = .distantPast
 
     static let nameKey = "friends.displayName"
+    static let streakKey = "friends.sharesStreak"
     static let zonePrefix = "competition-"
     enum RecordType {
         static let competition = "Competition"
         static let score = "Score"
+        static let profile = "Profile"
     }
 
     public init(containerID: String) {
         container = containerID.isEmpty ? nil : CKContainer(identifier: containerID)
         displayName = UserDefaults.standard.string(forKey: Self.nameKey) ?? ""
+        sharesStreak = UserDefaults.standard.bool(forKey: Self.streakKey)
     }
 
     public var hasName: Bool { !displayName.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -116,7 +138,8 @@ public final class FriendsService {
         }
         let scores = records.filter { $0.recordType == RecordType.score }.compactMap(Self.decodeScore)
         return FriendCompetition(challenge: challenge, zoneName: zoneID.zoneName, ownerName: zoneID.ownerName,
-                                 isOwner: isOwner, shareURL: share?.url, scores: scores)
+                                 isOwner: isOwner, shareURL: share?.url, scores: scores,
+                                 profiles: records.filter { $0.recordType == RecordType.profile }.compactMap(Self.decodeProfile))
     }
 
     // MARK: Create / join / leave
@@ -168,6 +191,7 @@ public final class FriendsService {
     /// Owner: ends the competition for everyone. Participant: leaves it.
     public func leave(_ comp: FriendCompetition) async throws {
         guard let c = container else { throw FriendsError.notAvailable }
+        if !comp.isOwner { try await deleteMyRecords(in: comp) }
         let db = comp.isOwner ? c.privateCloudDatabase : c.sharedCloudDatabase
         _ = try await db.deleteRecordZone(withID: comp.zoneID)
         competitions.removeAll { $0.id == comp.id }
@@ -228,6 +252,57 @@ public final class FriendsService {
         }
     }
 
+    /// Publishes (or, when sharing is off, deletes) my streak in every
+    /// competition I'm in. Does nothing when it is already up to date.
+    public func syncMyStreak(_ streak: Int) async {
+        guard status == .available, let c = container, let me = myID else { return }
+        for comp in competitions {
+            let mine = comp.streak(of: me)
+            guard mine != (sharesStreak ? streak : nil) else { continue }
+            let db = comp.isOwner ? c.privateCloudDatabase : c.sharedCloudDatabase
+            let id = CKRecord.ID(recordName: "profile-\(me)", zoneID: comp.zoneID)
+            do {
+                if sharesStreak {
+                    let rec = CKRecord(recordType: RecordType.profile, recordID: id)
+                    rec["participantID"] = me as CKRecordValue
+                    rec["streak"] = streak as CKRecordValue
+                    _ = try await db.modifyRecords(saving: [rec], deleting: [], savePolicy: .allKeys)
+                } else {
+                    _ = try await db.modifyRecords(saving: [], deleting: [id])
+                }
+            } catch {
+                lastError = "Couldn't update your streak: \(error.localizedDescription)"
+                continue
+            }
+            // Look it up again: the list may have changed while we were waiting.
+            guard let i = competitions.firstIndex(where: { $0.id == comp.id }) else { continue }
+            competitions[i].profiles.removeAll { $0.participantID == me }
+            if sharesStreak { competitions[i].profiles.append(FriendProfile(participantID: me, streak: streak)) }
+        }
+    }
+
+    /// Ends the competitions I own and leaves the rest, removing what I shared.
+    /// Throws if any of them couldn't be removed, so the caller can say so.
+    public func leaveAll() async throws {
+        await refresh()
+        if status == .available, let e = lastError {
+            throw NSError(domain: "Friends", code: 1, userInfo: [NSLocalizedDescriptionKey: e])
+        }
+        for comp in competitions {
+            try await leave(comp)
+        }
+    }
+
+    /// Leaving a shared zone keeps the records I wrote, so remove them first.
+    private func deleteMyRecords(in comp: FriendCompetition) async throws {
+        guard let c = container, let me = myID else { return }
+        var ids = comp.scores.filter { $0.participantID == me }
+            .map { CKRecord.ID(recordName: "score-\(me)-\($0.day)", zoneID: comp.zoneID) }
+        if comp.streak(of: me) != nil { ids.append(CKRecord.ID(recordName: "profile-\(me)", zoneID: comp.zoneID)) }
+        guard !ids.isEmpty else { return }
+        _ = try await c.sharedCloudDatabase.modifyRecords(saving: [], deleting: ids)
+    }
+
     // MARK: Encoding
 
     static func encode(_ c: Challenge, createdBy: String, into r: CKRecord) {
@@ -250,6 +325,11 @@ public final class FriendsService {
               let agg = (r["aggregation"] as? String).flatMap(ChallengeRules.Aggregation.init(rawValue:)) else { return nil }
         return Challenge(id: id, title: title, kind: .friends, metric: metric, start: start, end: end,
                          rules: ChallengeRules(aggregation: agg, dailyCap: r["dailyCap"] as? Double, target: r["target"] as? Double))
+    }
+
+    static func decodeProfile(_ r: CKRecord) -> FriendProfile? {
+        guard let pid = r["participantID"] as? String, let streak = r["streak"] as? Int else { return nil }
+        return FriendProfile(participantID: pid, streak: streak)
     }
 
     static func decodeScore(_ r: CKRecord) -> FriendScore? {

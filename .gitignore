@@ -12,10 +12,20 @@ Packages/*/Package.resolved
 
 # Generated Xcode project (run `xcodegen` in /ios)
 ios/PulseBoard.xcodeproj/
+ios/*/Info.plist
+ios/*/*.entitlements
+ios/build/
+ios/.tools/
+
+# Your Team ID and bundle prefix (written by scripts/setup-mac.sh)
+ios/Config/Local.xcconfig
 
 # Web
 node_modules/
 web/dist/
+# Generated from docs/legal by web/legal.ts
+web/public/privacy.html
+web/public/terms.html
 web/dev-dist/
 web/coverage/
 *.log

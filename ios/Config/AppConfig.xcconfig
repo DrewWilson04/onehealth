@@ -5,6 +5,9 @@
 // Display name everywhere (home screen, usage strings, paywall, widgets).
 APP_NAME = PulseBoard
 
+// Put your own identifiers in Config/Local.xcconfig (ignored by git) so they
+// stay out of the public repository. scripts/setup-mac.sh writes that file.
+
 // Your reverse-DNS prefix. Bundle IDs become $(BUNDLE_ID_PREFIX).pulseboard[.widgets|.watchkitapp|...]
 BUNDLE_ID_PREFIX = com.example
 
@@ -23,9 +26,18 @@ PRODUCT_ID_MONTHLY = pulseboard.pro.monthly
 PRODUCT_ID_YEARLY = pulseboard.pro.yearly
 SUBSCRIPTION_GROUP_ID = 21580001
 
+// Shown in the Terms and Privacy Policy (see docs/legal/before-launch.md).
+// SUPPORT_EMAIL is public and also turns on "Report name" in competitions.
+LEGAL_NAME =
+SUPPORT_EMAIL =
+GOVERNING_LAW =
+
 // Public privacy policy page (App Store Connect requires one). The web app
-// serves a placeholder at /privacy.html. Note: '//' must be escaped in xcconfig.
+// serves it at /privacy.html. Note: '//' must be escaped in xcconfig.
 PRIVACY_POLICY_URL = https:/$()/example.com/pulseboard/privacy
 
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
+
+// Must stay last: values here win over the ones above.
+#include? "Local.xcconfig"

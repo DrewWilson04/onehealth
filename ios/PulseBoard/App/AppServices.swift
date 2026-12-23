@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftData
+import UIKit
 import BackgroundTasks
 import PulseCore
 import PulseKit
@@ -29,8 +30,13 @@ final class AppServices {
     let calendar: Calendar
     /// Today's scores (observed by the dashboard).
     var todayScores: [ScoreKind: ScoreResult] = [:]
+    /// Days-of-consistency streak (Today, Account, friends).
+    private(set) var consistency: StreakInfo?
 
     private var observersStarted = false
+    @ObservationIgnored private var pendingDays: Set<DayKey> = []
+    @ObservationIgnored private var pendingMetrics: Set<MetricID> = []
+    @ObservationIgnored private var flushTask: Task<Void, Never>?
 
     private init() {
         PulseKitConfig.bootstrap()
@@ -60,7 +66,7 @@ final class AppServices {
         Task {
             await ingestion.configure(preferredSources: settings.preferredSources, priority: settings.sourcePriority)
             await ingestion.setDataChangedHandler { days, metrics in
-                await AppServices.shared.afterDataChange(days: days, metrics: metrics)
+                await AppServices.shared.dataDidChange(days: days, metrics: metrics)
             }
         }
     }
@@ -108,6 +114,27 @@ final class AppServices {
         Self.scheduleBackgroundWork()
     }
 
+    /// A sync reports each metric separately (60+ in a row when the app opens).
+    /// Gather them and recompute scores once instead of once per metric. In the
+    /// background there may be no "later", so do the work right away.
+    func dataDidChange(days: Set<DayKey>, metrics: Set<MetricID>) async {
+        if UIApplication.shared.applicationState == .background {
+            await afterDataChange(days: days, metrics: metrics)
+            return
+        }
+        pendingDays.formUnion(days)
+        pendingMetrics.formUnion(metrics)
+        guard flushTask == nil else { return }
+        flushTask = Task {
+            try? await Task.sleep(for: .seconds(2))
+            let (d, m) = (pendingDays, pendingMetrics)
+            pendingDays = []
+            pendingMetrics = []
+            flushTask = nil
+            await afterDataChange(days: d, metrics: m)
+        }
+    }
+
     /// Hook for everything that depends on cached data: derived scores
     /// (Milestone 6), widget snapshot (Milestone 4), watch sync (Milestone 11).
     func afterDataChange(days: Set<DayKey> = [], metrics: Set<MetricID> = []) async {
@@ -124,6 +151,7 @@ final class AppServices {
             return WidgetSnapshot.Score(kind: k.rawValue, value: r.value, label: r.label, isEstimated: r.isEstimated)
         }
         await challengeData.invalidate(days)
+        await refreshConsistency()
         await syncFriendScores()
         await WidgetSnapshotWriter.write(services: self, scores: widgetScores, challenge: topChallengeStanding())
     }
@@ -135,6 +163,32 @@ final class AppServices {
         await friends.syncMyScores(today: DayKey.today(calendar), force: force) { challenge, days in
             await data.dailyValues(challenge, today: DayKey.today(), days: days)
         }
+    }
+
+    /// Daily step and exercise targets, from the user's goals.
+    var stepGoal: Double { dailyGoal(.steps) ?? 8000 }
+    var exerciseGoal: Double { dailyGoal(.exerciseTime) ?? 30 }
+
+    func dailyGoal(_ id: MetricID) -> Double? {
+        settings.goals.first { $0.metric == id && $0.period == .day && $0.direction == .atLeast }?.target
+    }
+
+    /// Recomputes the streak and, if the user shares it, tells their friends.
+    func refreshConsistency() async {
+        let today = DayKey.today(calendar)
+        var values: [MetricID: [DayKey: Double]] = [:]
+        for id in [MetricID.steps, .exerciseTime, .workout] {
+            guard let m = MetricRegistry.type(id) else { continue }
+            let rows = (try? await store.aggregates(id, period: .day, from: today.addingDays(-400), to: today)) ?? []
+            values[id] = Dictionary(rows.filter { !$0.isEstimated }.compactMap { r in r.value(for: m.dailyStatistic).map { (r.day, $0) } },
+                                    uniquingKeysWith: { a, _ in a })
+        }
+        let gymDays = GymStore.shared.workouts.filter { !$0.isSample }.map { DayKey($0.date, calendar: calendar) }
+        let info = Consistency.compute(steps: values[.steps] ?? [:], exerciseMinutes: values[.exerciseTime] ?? [:],
+                                       workoutDays: Set((values[.workout] ?? [:]).keys).union(gymDays),
+                                       stepGoal: stepGoal, exerciseGoal: exerciseGoal, today: today)
+        if info != consistency { consistency = info }
+        await friends.syncMyStreak(info.current)
     }
 
     /// Best-ranked active friend competition (for widgets and the watch).
@@ -181,7 +235,7 @@ final class AppServices {
         let samples = (try? await store.samples(def.metricID, from: day.date(calendar), to: day.addingDays(1).date(calendar))) ?? []
         let rows = Aggregator.daily(def.metricType, samples: samples, options: .init(calendar: calendar))
         try? await store.upsert(rows)
-        ingestionStatus.dataRevision += 1
+        ingestionStatus.dataChanged()
     }
 
     nonisolated static func scheduleBackgroundWork() {
@@ -193,6 +247,29 @@ final class AppServices {
         let refresh = BGAppRefreshTaskRequest(identifier: PulseKitConfig.refreshTaskIdentifier)
         refresh.earliestBeginDate = Date(timeIntervalSinceNow: 60 * 60)
         try? BGTaskScheduler.shared.submit(refresh)
+    }
+
+    /// "Delete my data": leaves and ends competitions, clears iCloud settings
+    /// and everything stored on this device. Apple Health is not touched.
+    /// Returns a message if something shared with friends couldn't be removed.
+    /// The caller resets `Profile`, which brings the setup screens back.
+    func eraseEverything() async -> String? {
+        var problem: String?
+        do { try await friends.leaveAll() } catch { problem = error.localizedDescription }
+        await ingestion.cancelBackfill()
+        await ingestion.stopObservers()
+        observersStarted = false
+        try? await store.eraseEverything()
+        settings.eraseAll()
+        GymStore.shared.eraseAll()
+        friends.displayName = ""
+        friends.sharesStreak = false
+        todayScores = [:]
+        consistency = nil
+        ingestionStatus.phase = .idle
+        ingestionStatus.progress = 0
+        hasCompletedOnboarding = false
+        return problem
     }
 
     /// Wipes the local cache (HealthKit data is untouched) and re-imports.

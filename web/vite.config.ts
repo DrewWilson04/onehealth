@@ -3,6 +3,9 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { BRAND } from './src/brand';
+import { writeLegalPages } from './legal';
+
+writeLegalPages();
 
 /** Strict CSP in production builds: no network access besides our own origin. */
 function cspPlugin(): Plugin {
@@ -37,7 +40,7 @@ export default defineConfig({
     cspPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'privacy.html'],
+      includeAssets: ['icon.svg', 'privacy.html', 'terms.html'],
       manifest: {
         name: BRAND.name,
         short_name: BRAND.name,
