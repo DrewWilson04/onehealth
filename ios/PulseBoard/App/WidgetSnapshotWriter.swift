@@ -12,6 +12,15 @@ enum WidgetSnapshotWriter {
     static let widgetMetrics: [MetricID] = [.steps, .activeEnergy, .exerciseTime, .distanceWalkingRunning, .sleep,
                                             .restingHeartRate, .hrv, .bodyMass, .water, .dietaryEnergy]
 
+    /// Empties what widgets and the watch show (after "Delete my data").
+    static func clear(day: DayKey) {
+        let empty = WidgetSnapshot(generatedAt: Date(), day: day, isPro: true, metrics: [], rings: nil, scores: [], latestHeartRate: nil, challenge: nil)
+        AppGroup.writeSnapshot(empty)
+        WidgetCenter.shared.reloadAllTimelines()
+        WatchBridge.shared.send(empty)
+        lastWrite = .distantPast
+    }
+
     static func write(services: AppServices, scores: [WidgetSnapshot.Score] = [],
                       challenge: WidgetSnapshot.ChallengeStanding? = nil, force: Bool = false) async {
         guard force || Date().timeIntervalSince(lastWrite) > 600 else { return }

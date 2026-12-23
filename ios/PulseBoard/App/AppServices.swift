@@ -127,6 +127,7 @@ final class AppServices {
         guard flushTask == nil else { return }
         flushTask = Task {
             try? await Task.sleep(for: .seconds(2))
+            if Task.isCancelled { flushTask = nil; return }
             let (d, m) = (pendingDays, pendingMetrics)
             pendingDays = []
             pendingMetrics = []
@@ -254,6 +255,9 @@ final class AppServices {
     /// Returns a message if something shared with friends couldn't be removed.
     /// The caller resets `Profile`, which brings the setup screens back.
     func eraseEverything() async -> String? {
+        flushTask?.cancel()
+        pendingDays = []
+        pendingMetrics = []
         var problem: String?
         do { try await friends.leaveAll() } catch { problem = error.localizedDescription }
         await ingestion.cancelBackfill()
@@ -262,6 +266,9 @@ final class AppServices {
         try? await store.eraseEverything()
         settings.eraseAll()
         GymStore.shared.eraseAll()
+        await insights.invalidate()
+        try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("exports", isDirectory: true))
+        WidgetSnapshotWriter.clear(day: DayKey.today(calendar))
         friends.displayName = ""
         friends.sharesStreak = false
         todayScores = [:]

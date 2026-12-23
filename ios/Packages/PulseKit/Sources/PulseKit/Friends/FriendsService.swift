@@ -284,12 +284,18 @@ public final class FriendsService {
     /// Ends the competitions I own and leaves the rest, removing what I shared.
     /// Throws if any of them couldn't be removed, so the caller can say so.
     public func leaveAll() async throws {
+        lastError = nil
         await refresh()
-        if status == .available, let e = lastError {
-            throw NSError(domain: "Friends", code: 1, userInfo: [NSLocalizedDescriptionKey: e])
+        guard let c = container, status != .noAccount, status != .restricted else { return }
+        if status != .available || lastError != nil {
+            throw NSError(domain: "Friends", code: 1, userInfo: [NSLocalizedDescriptionKey: lastError ?? "iCloud isn't available right now"])
         }
-        for comp in competitions {
-            try await leave(comp)
+        for comp in competitions { try await leave(comp) }
+        // Any competition that couldn't be read above still has to go.
+        for db in [c.privateCloudDatabase, c.sharedCloudDatabase] {
+            for z in try await db.allRecordZones() where z.zoneID.zoneName.hasPrefix(Self.zonePrefix) {
+                _ = try await db.deleteRecordZone(withID: z.zoneID)
+            }
         }
     }
 
