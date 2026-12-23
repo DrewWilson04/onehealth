@@ -70,8 +70,13 @@ public enum Stats {
     public static func incompleteBeta(_ x: Double, a: Double, b: Double) -> Double {
         if x <= 0 { return 0 }
         if x >= 1 { return 1 }
-        let lbeta = lgamma(a + b) - lgamma(a) - lgamma(b) + a * log(x) + b * log(1 - x)
-        let front = exp(lbeta)
+        // Small typed steps: as one expression this times out Xcode's type checker.
+        let logGammaAB: Double = lgamma(a + b)
+        let logGammaA: Double = lgamma(a)
+        let logGammaB: Double = lgamma(b)
+        let logNorm: Double = logGammaAB - logGammaA - logGammaB
+        let logPowers: Double = a * log(x) + b * log(1 - x)
+        let front: Double = exp(logNorm + logPowers)
         if x < (a + 1) / (a + b + 2) { return front * betaCF(x, a, b) / a }
         return 1 - front * betaCF(1 - x, b, a) / b
     }
