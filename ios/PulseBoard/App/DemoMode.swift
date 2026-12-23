@@ -31,6 +31,7 @@ enum DemoMode {
             add(.bodyMass, 82.5 + Double(ago) * 0.02)
         }
         try? await services.store.upsert(rows)
+        await addFood(services, today: today)
 
         var sleep: [Sample] = []
         for ago in 0...10 {
@@ -55,6 +56,9 @@ enum DemoMode {
             watch.sourceName = "Garmin Connect"
             watch.recordedElsewhere = true
             GymStore.shared.add(watch)
+            // Biceps again while they were red, so they turn purple.
+            GymStore.shared.add(GymWorkout(date: Date().addingTimeInterval(-14 * 3600), name: "Arms", durationMinutes: 20,
+                                           exercises: [GymExercise(name: "Barbell curl", sets: 3, reps: 10, muscles: [.biceps])], isSample: true))
         }
         services.friends.displayName = "Alex"
         await services.refreshScores(force: true)
@@ -65,6 +69,40 @@ enum DemoMode {
         Profile.shared.acceptedTermsVersion = Profile.currentTermsVersion
         Profile.shared.setupComplete = true
         services.ingestionStatus.dataChanged(minInterval: 0)
+    }
+}
+
+private extension DemoMode {
+    static func addFood(_ services: AppServices, today: DayKey) async {
+        let cal = services.calendar
+        let eaten: [(String, MealSlot, Int, [Double])] = [
+            ("Oatmeal with banana", .breakfast, 8, [380, 12, 68, 7]), ("Protein shake, chocolate", .snack, 10, [150, 30, 4, 2.5]),
+            ("Chicken burrito bowl", .lunch, 13, [720, 48, 72, 26]),
+        ]
+        let ids: [MetricID] = [.dietaryEnergy, .protein, .carbohydrates, .fat]
+        let me = SourceRef(bundleId: Bundle.main.bundleIdentifier ?? "", name: PulseKitConfig.appName)
+        var samples: [Sample] = [], rows: [DailyAggregate] = []
+        for (name, meal, hour, values) in eaten {
+            let t = today.date(cal, hour: hour)
+            for (id, v) in zip(ids, values) {
+                samples.append(Sample(id: "demo-\(id.rawValue)-\(hour)", type: id, value: v, unit: id == .dietaryEnergy ? .kcal : .gram, start: t, end: t,
+                                      source: me, isManual: true, metadata: [FoodDay.nameKey: name, FoodDay.mealKey: meal.rawValue]))
+            }
+        }
+        for (hour, ml) in [(9, 473.0), (14, 473.0)] {
+            let t = today.date(cal, hour: hour)
+            samples.append(Sample(id: "demo-water-\(hour)", type: .water, value: ml, unit: .milliliter, start: t, end: t, source: me, isManual: true))
+        }
+        for id in ids + [.water] {
+            rows.append(DailyAggregate(metric: id, day: today, sum: samples.filter { $0.type == id }.reduce(0) { $0 + $1.value }, count: 1))
+        }
+        for (ago, kcal) in [2310.0, 2050, 2480, 0, 2190, 2260].enumerated() where kcal > 0 {
+            rows.append(DailyAggregate(metric: .dietaryEnergy, day: today.addingDays(-ago - 1), sum: kcal, count: 1))
+        }
+        try? await services.store.upsert(samples)
+        try? await services.store.upsert(rows)
+        let goals: [(MetricID, Double)] = [(.dietaryEnergy, 2400), (.protein, 160), (.carbohydrates, 260), (.fat, 75)]
+        for (id, target) in goals { services.settings.saveGoal(Goal(id: "nutrition.\(id.rawValue)", metric: id, target: target)) }
     }
 }
 
@@ -93,6 +131,9 @@ struct DemoScreen: ViewModifier {
         case "rows": NavigationStack { DemoRows() }
         case "collapsed":
             NavigationStack { ChallengesView() }
+        case "nutrition": NavigationStack { NutritionView() }
+        case "foodgoals": NavigationStack { NutritionGoalsView(isSheet: true) }
+        case "biceps": MuscleGroupSheet(group: .arms) {}
         case "history": NavigationStack { GymHistoryView() }
         case "results": FoodSearchView(start: .search("Fairlife shake 30g")) {}
         case "details": AddDetailsView()

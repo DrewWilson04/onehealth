@@ -80,18 +80,22 @@ struct ChallengesView: View {
     }
 
     private func goal(_ row: GoalsModel.Row) -> some View {
-        let met = row.streak.metCurrentPeriod
+        // "Stay under" isn't done until the day is, so it shows the running total.
+        let under = row.goal.direction == .atMost
+        let met = !under && row.streak.metCurrentPeriod
+        let over = under && (row.streak.currentValue ?? 0) > row.goal.target
+        let progress = under ? (row.streak.currentValue ?? 0) / max(1, row.goal.target) : row.streak.progress
         let color = GlanceTile.allCases.first { $0.metric == row.metric.id }?.color ?? (row.metric.id == .sleep ? Midnight.sleep : Midnight.accent)
         let period = row.goal.period == .week ? "week" : "day"
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("\(row.metric.displayName) · \(Fmt.value(row.goal.target, metric: row.metric)) a \(period)")
+                Text("\(row.metric.displayName) · \(under ? "under " : "")\(Fmt.value(row.goal.target, metric: row.metric)) a \(period)")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Midnight.text)
                 Spacer()
                 Text(met ? "Done" : Fmt.value(row.streak.currentValue, metric: row.metric))
-                    .font(.subheadline.weight(.bold)).foregroundStyle(met ? Midnight.improving : Midnight.text)
+                    .font(.subheadline.weight(.bold)).foregroundStyle(met ? Midnight.improving : over ? Midnight.declining : Midnight.text)
             }
-            ProgressBar(progress: row.streak.progress, color: color)
+            ProgressBar(progress: progress, color: over ? Midnight.declining : color)
             if row.streak.current > 0 {
                 Text("\(row.streak.current) \(period)\(row.streak.current == 1 ? "" : "s") in a row").font(.footnote).foregroundStyle(Midnight.secondary)
             }

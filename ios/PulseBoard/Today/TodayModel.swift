@@ -147,7 +147,11 @@ final class TodayModel {
                 let goal = services.dailyGoal(.activeEnergy) ?? rings.flatMap { $0.moveGoal > 0 ? $0.moveGoal : nil }
                 return make(value(.activeEnergy, on: today) ?? 0, goal: goal)
             case .water: return make(value(.water, on: today) ?? 0, goal: services.dailyGoal(.water))
-            case .foodCalories: return make(value(.dietaryEnergy, on: today) ?? 0, goal: nil)
+            case .foodCalories:
+                let eaten = value(.dietaryEnergy, on: today) ?? 0, goal = services.nutritionGoal(.dietaryEnergy)
+                var tile = make(eaten, goal: goal?.target)
+                tile.detail = NutritionFormat.left(eaten, goal: goal) ?? "Today"
+                return tile
             case .distance: return make(value(.distanceWalkingRunning, on: today) ?? 0, goal: nil)
             case .weight: return make(newest(.bodyMass), goal: nil, fallback: "Latest")
             case .heartRate:

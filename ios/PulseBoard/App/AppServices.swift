@@ -230,6 +230,18 @@ final class AppServices {
         }
     }
 
+    /// Deletes a food this app logged from Apple Health.
+    func deleteFood(_ f: LoggedFood) async throws {
+        try await writer.deleteFood(f.parts)
+        await didWrite(FoodDay.metrics)
+    }
+
+    /// Daily target for calories, protein, carbs, fat or water, whichever
+    /// direction the user picked.
+    func nutritionGoal(_ id: MetricID) -> Goal? {
+        settings.goals.first { $0.metric == id && $0.period == .day }
+    }
+
     /// Saves a new weight to Apple Health.
     func logWeight(kg: Double) async throws {
         guard (20...400).contains(kg) else {

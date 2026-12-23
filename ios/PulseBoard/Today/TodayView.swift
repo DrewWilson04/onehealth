@@ -2,7 +2,7 @@ import SwiftUI
 import PulseCore
 import PulseKit
 
-/// Today: streak, overall readiness, suggestions, last night, key numbers and trends.
+/// Today: streak, overall readiness, suggestions, food and drink, last night, key numbers and trends.
 struct TodayView: View {
     @Environment(AppServices.self) private var services
     @Environment(IngestionStatus.self) private var status
@@ -30,6 +30,7 @@ struct TodayView: View {
                 } else {
                     overall
                     if !model.advice.isEmpty { suggestions }
+                    NutritionSection()
                     if let night = model.lastNight { lastNight(night) }
                     glance
                     trending

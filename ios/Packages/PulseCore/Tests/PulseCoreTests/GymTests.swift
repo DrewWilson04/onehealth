@@ -67,6 +67,34 @@ final class GymTests: XCTestCase {
         XCTAssertEqual(r.status(.quads), .recovering)
     }
 
+    func testLiftingARedMuscleAgainTurnsItPurple() {
+        func status(_ m: Muscle, _ ws: GymWorkout...) -> RecoveryStatus { GymRecovery(workouts: ws, now: now).status(m) }
+        // 3 sets are red for 16 h.
+        XCTAssertEqual(status(.sideDelts, workout(12, "Lateral raise"), workout(1, "Lateral raise")), .overworked)
+        XCTAssertEqual(status(.sideDelts, workout(1, "Lateral raise"), workout(12, "Lateral raise")), .overworked, "any order")
+        XCTAssertEqual(status(.sideDelts, workout(20, "Lateral raise"), workout(1, "Lateral raise")), .justTrained, "it was orange by then")
+        XCTAssertEqual(status(.sideDelts, workout(3, "Lateral raise"), workout(1, "Lateral raise")), .justTrained, "one gym visit, logged in two parts")
+        XCTAssertEqual(status(.sideDelts, workout(30, "Lateral raise"), workout(20, "Lateral raise")), .recovering, "purple ends when red would")
+        XCTAssertEqual(status(.sideDelts, workout(12, "Bench press"), workout(1, "Leg curl")), .ready, "different muscles")
+        XCTAssertEqual(status(.sideDelts, workout(100, "Lateral raise"), workout(90, "Lateral raise"), workout(1, "Lateral raise")), .justTrained,
+                       "an old double doesn't count against a fresh workout")
+    }
+
+    func testCardioDoesNotTurnAMusclePurple() {
+        func walk(_ hoursAgo: Double) -> GymWorkout {
+            GymWorkout(date: now.addingTimeInterval(-hoursAgo * 3600), name: "Walk", exercises: [GymExercise(name: "Walk", minutes: 30, muscles: [.quads, .calves])])
+        }
+        XCTAssertEqual(GymRecovery(workouts: [walk(6), walk(1)], now: now).status(.calves), .justTrained)
+        XCTAssertEqual(GymRecovery(workouts: [workout(8, "Squat"), walk(1)], now: now).status(.quads), .justTrained)
+    }
+
+    func testOverworkedPartsShowInTheirGroupAndAreNotSuggested() {
+        let r = GymRecovery(workouts: [workout(12, "Calf raise"), workout(1, "Calf raise")], now: now)
+        XCTAssertEqual(r.summary(.legs).status, .overworked)
+        XCTAssertEqual(r.summary(.legs).label, "1 of 4 overworked")
+        XCTAssertFalse(r.readyGroups().contains(.legs))
+    }
+
     func testFocusAndTotals() {
         let w = GymWorkout(date: now, name: "Push", exercises: [
             GymExercise(name: "Bench press", sets: 4, reps: 8, weightKg: 100, muscles: [.midChest, .frontDelts, .triceps]),

@@ -84,6 +84,8 @@ public enum Muscle: String, CaseIterable, Codable, Sendable, Identifiable {
 /// (see `RecoveryModel`), so the status is how far along that recovery is.
 public enum RecoveryStatus: Int, Comparable, CaseIterable, Sendable {
     case ready = 0, soon, recovering, justTrained
+    /// Lifted again while it was still `justTrained`. Never set by progress alone.
+    case overworked
 
     public static func < (a: RecoveryStatus, b: RecoveryStatus) -> Bool { a.rawValue < b.rawValue }
 
@@ -104,6 +106,7 @@ public enum RecoveryStatus: Int, Comparable, CaseIterable, Sendable {
         case .soon: return "Ready soon"
         case .recovering: return "Recovering"
         case .justTrained: return "Just trained"
+        case .overworked: return "Overworked"
         }
     }
 }

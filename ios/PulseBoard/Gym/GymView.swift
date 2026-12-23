@@ -64,15 +64,16 @@ struct GymView: View {
         }
     }
 
-    /// One line where it fits, two by two with larger text.
+    /// One line where it fits (iPad), then two, then a list for large text.
     private var legend: some View {
         let all = Array(RecoveryStatus.allCases.reversed())
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 14) { ForEach(all, id: \.self) { legendItem($0) } }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 14) { ForEach(all.prefix(2), id: \.self) { legendItem($0) } }
-                HStack(spacing: 14) { ForEach(all.suffix(2), id: \.self) { legendItem($0) } }
+            VStack(spacing: 8) {
+                HStack(spacing: 14) { ForEach(all.prefix(3), id: \.self) { legendItem($0) } }
+                HStack(spacing: 14) { ForEach(all.dropFirst(3), id: \.self) { legendItem($0) } }
             }
+            VStack(alignment: .leading, spacing: 8) { ForEach(all, id: \.self) { legendItem($0) } }
         }
     }
 
@@ -264,6 +265,9 @@ struct MuscleGroupSheet: View {
                     Text(GymFormat.ready(r.readyDate(m))).font(.footnote.weight(.semibold)).foregroundStyle(Midnight.secondary)
                 }
                 if let hit {
+                    if r.status(m) == .overworked {
+                        Text("Lifted again while it was red").font(.footnote.weight(.semibold)).foregroundStyle(RecoveryStatus.overworked.color)
+                    }
                     Text("\(GymFormat.when(hit.date)) · \(hit.workoutName)").font(.footnote).foregroundStyle(Midnight.secondary)
                     Text(hit.exercises.map { GymFormat.exercise($0) }.joined(separator: "\n")).font(.footnote).foregroundStyle(Midnight.secondary)
                 } else {

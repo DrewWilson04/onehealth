@@ -6,6 +6,7 @@ struct RecoveryInfoView: View {
     @Environment(\.dismiss) private var dismiss
 
     private let meaning: [(RecoveryStatus, String)] = [
+        (.overworked, "You lifted with it again while it was still red. Cardio doesn't count."),
         (.justTrained, "First third of recovery. Give it a break."),
         (.recovering, "Second third. Light work is fine."),
         (.soon, "Last third. Almost there."),

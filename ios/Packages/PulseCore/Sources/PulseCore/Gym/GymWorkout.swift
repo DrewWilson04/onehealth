@@ -167,7 +167,27 @@ public struct GymRecovery: Sendable {
                 out[m] = s
             }
         }
+        for m in Self.overworked(workouts, now: now) { out[m]?.status = .overworked }
         states = out
+    }
+
+    /// Muscles lifted again while they were still red, for as long as they
+    /// stay red. Cardio doesn't count: an easy walk after leg day is fine.
+    private static func overworked(_ workouts: [GymWorkout], now: Date) -> Set<Muscle> {
+        // One stretch of red: when it began, when it ends, and whether another session fell inside it.
+        var red: [Muscle: (start: Date, end: Date, again: Bool)] = [:]
+        for w in workouts.sorted(by: { $0.date < $1.date }) where w.date <= now {
+            for m in w.muscles where w.sets(for: m) > 0 {
+                let end = w.date.addingTimeInterval(RecoveryModel.hours(for: m, in: w) * 3600 / 3)
+                guard let r = red[m], w.date < r.end else {
+                    red[m] = (w.date, end, false)
+                    continue
+                }
+                let again = r.again || w.date.timeIntervalSince(r.start) >= RecoveryModel.sameSessionHours * 3600
+                red[m] = (r.start, max(r.end, end), again)
+            }
+        }
+        return Set(red.filter { $0.value.again && now < $0.value.end }.keys)
     }
 
     public var isEmpty: Bool { states.isEmpty }
@@ -188,9 +208,11 @@ public struct GymRecovery: Sendable {
     }
 
     /// The status most of a group's parts share (ties go to the least
-    /// recovered), labelled "2 of 3 ready" when mixed.
+    /// recovered), labelled "2 of 3 ready" when mixed. Overworked parts always show.
     public func summary(_ g: MuscleGroup) -> (status: RecoveryStatus, label: String) {
         let all = g.muscles.map(status)
+        let over = all.filter { $0 == .overworked }.count
+        if over > 0 { return (.overworked, over < all.count ? "\(over) of \(all.count) overworked" : RecoveryStatus.overworked.label) }
         let counts = Dictionary(grouping: all, by: { $0 }).mapValues(\.count)
         let major = counts.max { a, b in a.value == b.value ? a.key < b.key : a.value < b.value }?.key ?? .ready
         let ready = counts[.ready] ?? 0
@@ -211,7 +233,7 @@ public struct GymRecovery: Sendable {
     public func readyGroups() -> [MuscleGroup] {
         guard !isEmpty else { return [] }
         let ready = MuscleGroup.allCases.filter { g in
-            Double(readyMuscles(g).count) / Double(g.muscles.count) > 0.6 && !g.muscles.contains { status($0) == .justTrained }
+            Double(readyMuscles(g).count) / Double(g.muscles.count) > 0.6 && !g.muscles.contains { status($0) >= .justTrained }
         }
         func oldest(_ g: MuscleGroup) -> Date { g.muscles.compactMap { states[$0]?.last.date }.min() ?? .distantFuture }
         let order = MuscleGroup.allCases
