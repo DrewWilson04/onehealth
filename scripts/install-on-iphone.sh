@@ -14,16 +14,20 @@ LIST=$(mktemp)
 trap 'rm -f "$LIST"' EXIT
 xcrun devicectl list devices --json-output "$LIST" >/dev/null
 # A specific phone can be passed by its identifier: install-on-iphone.sh <id>
-DEVICE=${1:-$(python3 - "$LIST" <<'PY'
+# (The Python is a quoted string because macOS's bash 3.2 can't parse a heredoc here.)
+DEVICE=${1:-}
+if [ -z "$DEVICE" ]; then
+  DEVICE=$(python3 -c '
 import json, sys
 devices = json.load(open(sys.argv[1]))["result"]["devices"]
 phones = [d for d in devices
           if d.get("hardwareProperties", {}).get("deviceType") == "iPhone"
+          and d["hardwareProperties"].get("reality") != "simulated"
           and d.get("connectionProperties", {}).get("pairingState") == "paired"
           and d.get("connectionProperties", {}).get("tunnelState") != "unavailable"]
 print(phones[0]["hardwareProperties"]["udid"] if phones else "")
-PY
-)}
+' "$LIST")
+fi
 if [ -z "$DEVICE" ]; then
   echo "No iPhone found. Connect it with a cable, unlock it, tap Trust, and turn on"
   echo "Settings > Privacy & Security > Developer Mode on the phone. Then run this again."
