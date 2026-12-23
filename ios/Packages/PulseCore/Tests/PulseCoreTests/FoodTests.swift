@@ -83,6 +83,27 @@ final class FoodTests: XCTestCase {
         XCTAssertEqual(try OpenFoodFacts.decodeSearch(Data(#"{"hits":[{"code":"5","product_name":"Oats","brands":["Quaker"],"nutriments":{"energy_100g":1569}}]}"#.utf8)).first!.base.kcal, 375, accuracy: 0.1)
     }
 
+    /// Real kinds of mistakes seen in the databases.
+    func testSkipsImpossibleEntriesAndKnowsWhenToAskElsewhere() throws {
+        let hits = Data(#"""
+        {"hits":[
+         {"code":"1","product_name":"Fairlife protein  shake","serving_quantity":340.0,"serving_quantity_unit":"g","serving_size":"340.0g","nutriments":{"energy-kcal_100g":150.0,"proteins_100g":30.0,"carbohydrates_100g":3.0,"fat_100g":1.5}},
+         {"code":"2","product_name":"Fairlife core power shake","serving_quantity":414.0,"nutriments":{"energy-kcal_100g":23000.0,"proteins_100g":4200.0}},
+         {"code":"3","product_name":"Fairlife Nutrition Chocolate Shake","brands":["xx:fairlife"],"serving_quantity":340.0,"serving_quantity_unit":"ml","serving_size":"1 bottle (340 ml)","nutriments":{"energy-kcal_100g":44.1,"proteins_100g":8.82}},
+         {"code":"4","product_name":"fairlife shake","nutriments":{}}]}
+        """#.utf8)
+        let q = FoodQuery("Fairlife shake 30g")
+        let ranked = q.rank(try OpenFoodFacts.decodeSearch(hits))
+        XCTAssertEqual(ranked.map(\.id), ["off-3"])
+        XCTAssertEqual(ranked[0].brand, "fairlife")
+        XCTAssertTrue(q.isAnswered(by: ranked[0]))
+        let milk = FoodItem(id: "m", name: "Fairlife milk", source: .usda, base: Nutrients(kcal: 50, protein: 5.4, carbs: 2.5, fat: 2), servingAmount: 240)
+        XCTAssertFalse(q.isAnswered(by: milk))
+        XCTAssertTrue(FoodQuery("fairlife milk").isAnswered(by: milk))
+        XCTAssertEqual(FoodQuery("fairlife protien shake").terms, "fairlife protein shake")
+        XCTAssertTrue(USDAFoods.searchURL("eggs", branded: false, key: "k")!.absoluteString.contains("Survey%20%28FNDDS%29"))
+    }
+
     func testBarcodes() {
         XCTAssertEqual(Barcode.normalize("811620022187"), "0811620022187")
         XCTAssertEqual(Barcode.normalize("3017620422003"), "3017620422003")

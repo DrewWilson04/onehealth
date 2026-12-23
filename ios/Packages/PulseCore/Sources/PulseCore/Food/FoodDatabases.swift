@@ -7,6 +7,8 @@ public enum USDAFoods {
         c.queryItems = [URLQueryItem(name: "api_key", value: key), URLQueryItem(name: "query", value: query),
                         URLQueryItem(name: "dataType", value: branded ? "Branded" : "Foundation,SR Legacy,Survey (FNDDS)"),
                         URLQueryItem(name: "pageSize", value: "\(limit)")]
+        // The service refuses plain brackets, which URLComponents leaves in.
+        c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "(", with: "%28").replacingOccurrences(of: ")", with: "%29")
         return c.url
     }
 
@@ -38,7 +40,9 @@ public enum USDAFoods {
             let unit = f.servingSizeUnit?.lowercased() ?? ""
             let liquid = unit.hasPrefix("ml")
             var serving = f.servingSize.flatMap { $0 > 0 && (liquid || unit.hasPrefix("g")) ? $0 : nil }
-            var text = f.householdServingFullText.flatMap { $0.isEmpty ? nil : $0.lowercased() }
+            // Trade codes for ounces: "8 OZA".
+            var text = f.householdServingFullText.flatMap { $0.isEmpty ? nil : $0.lowercased() }?
+                .replacingOccurrences(of: "oza", with: "fl oz").replacingOccurrences(of: "onz", with: "oz")
             if serving == nil, let m = f.foodMeasures?.first(where: { ($0.gramWeight ?? 0) > 0 && $0.disseminationText?.lowercased().hasPrefix("quantity") == false }) {
                 serving = m.gramWeight
                 text = m.disseminationText?.lowercased()
@@ -105,8 +109,10 @@ public enum OpenFoodFacts {
             return Nutrients(kcal: kcal, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0, fiber: v("fiber"), sugar: v("sugars"), sodium: v("sodium").map { $0 * 1000 })
         }
         guard let id = (p["code"] as? String) ?? code else { return nil }
-        let brands = (p["brands"] as? [String])?.first ?? (p["brands"] as? String)?.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) }
-        let name = (p["product_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        // Search answers mark the language: "xx:fairlife".
+        let brands = ((p["brands"] as? [String])?.first ?? (p["brands"] as? String)?.split(separator: ",").first.map(String.init))
+            .map { $0.replacingOccurrences(of: "^[a-z]{2}:", with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
+        let name = (p["product_name"] as? String)?.split(whereSeparator: \.isWhitespace).joined(separator: " ") ?? ""
         let title = name.isEmpty ? brands ?? "" : name
         guard !title.isEmpty else { return nil }
         let text = (p["serving_size"] as? String).flatMap { $0.isEmpty ? nil : $0 }

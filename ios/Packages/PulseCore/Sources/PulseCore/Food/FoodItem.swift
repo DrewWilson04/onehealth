@@ -69,6 +69,16 @@ public struct FoodItem: Sendable, Hashable, Identifiable {
     public func nutrients(amount: Double) -> Nutrients { base.scaled(baseAmount > 0 ? amount / baseAmount : 0) }
     public var perServing: Nutrients? { servingAmount.map(nutrients(amount:)) }
 
+    /// False for typing mistakes: more than pure fat could hold, or a whole
+    /// bottle's numbers entered as if they were for 100 g.
+    public var isPlausible: Bool {
+        if unit != .serving {
+            let k = baseAmount / 100
+            guard base.kcal <= 905 * k, base.protein + base.carbs + base.fat <= 106 * k else { return false }
+        }
+        return (perServing?.protein ?? 0) <= 90
+    }
+
     /// "Fairlife Nutrition plan" without saying the brand twice.
     public var fullName: String {
         guard let brand, !brand.isEmpty, name.range(of: brand, options: .caseInsensitive) == nil else { return name }
@@ -90,7 +100,7 @@ public struct FoodQuery: Sendable, Hashable {
     public var protein: Double?
 
     public init(_ text: String) {
-        var s = " " + text.lowercased() + " "
+        var s = " " + text.lowercased().replacingOccurrences(of: "protien", with: "protein") + " "
         func take(_ p: String) -> [String?]? {
             guard let g = QuickLogParser.match(p, s), let whole = g[0], let r = s.range(of: whole) else { return nil }
             s.replaceSubrange(r, with: " ")
@@ -145,23 +155,36 @@ public struct FoodQuery: Sendable, Hashable {
         return one * (f.servingAmount == nil ? 1 : count ?? 1)
     }
 
-    /// Best matches first, without repeats or entries that have no nutrition.
-    public func rank(_ foods: [FoodItem], limit: Int = 25) -> [FoodItem] {
-        guard !words.isEmpty else { return Array(foods.prefix(limit)) }
-        func covers(_ text: String, _ w: String) -> Bool {
-            text.split { !$0.isLetter && !$0.isNumber }.contains { t in
-                t == w || t == w + "s" || t + "s" == w || t == w + "es" || t + "es" == w || (w.count >= 4 && t.hasPrefix(w))
-            }
+    private static func covers(_ text: String, _ w: String) -> Bool {
+        text.split { !$0.isLetter && !$0.isNumber }.contains { t in
+            t == w || t == w + "s" || t + "s" == w || t == w + "es" || t + "es" == w || (w.count >= 4 && t.hasPrefix(w))
         }
+    }
+
+    /// How many of the words the food's name and brand have, 0 to 1.
+    private func coverage(_ f: FoodItem) -> Double {
+        let text = "\(f.name) \(f.brand ?? "")".lowercased()
+        return Double(words.filter { Self.covers(text, $0) }.count) / Double(max(1, words.count))
+    }
+
+    /// Is this surely what was typed? If not, another database is worth asking.
+    public func isAnswered(by f: FoodItem) -> Bool {
+        guard coverage(f) == 1 else { return false }
+        let mayMeanProtein = protein != nil || (milliliters == nil && (20...60).contains(grams ?? 0))
+        return !mayMeanProtein || f.isGeneric || namesProtein(of: f)
+    }
+
+    /// Best matches first, without repeats, mistakes or entries that have no nutrition.
+    public func rank(_ foods: [FoodItem], limit: Int = 25) -> [FoodItem] {
+        guard !words.isEmpty else { return Array(foods.filter(\.isPlausible).prefix(limit)) }
         var seen = Set<String>()
         return foods.enumerated().compactMap { i, f -> (FoodItem, Double)? in
-            guard f.base.kcal > 0 || f.base.protein + f.base.carbs + f.base.fat > 0 || f.name.lowercased().contains("water") else { return nil }
-            let text = "\(f.name) \(f.brand ?? "")".lowercased()
-            let hits = Double(words.filter { covers(text, $0) }.count) / Double(words.count)
+            guard f.isPlausible, f.base.kcal > 0 || f.base.protein + f.base.carbs + f.base.fat > 0 || f.name.lowercased().contains("water") else { return nil }
+            let hits = coverage(f)
             guard hits > 0 else { return nil }
             var score = hits - Double(i) * 0.002
             if namesProtein(of: f) { score += 0.6 }
-            if hits == 1, f.isGeneric { score += covers(String(text.prefix { $0 != "," && $0 != " " }), words[0]) ? 0.3 : 0.1 }
+            if hits == 1, f.isGeneric { score += Self.covers(String(f.name.lowercased().prefix { $0 != "," && $0 != " " }), words[0]) ? 0.3 : 0.1 }
             if f.servingAmount != nil { score += 0.03 }
             return (f, score)
         }

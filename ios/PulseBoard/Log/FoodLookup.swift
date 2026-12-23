@@ -41,15 +41,16 @@ struct FoodLookup: Sendable {
         async let whole = result { try USDAFoods.decode(try await load(USDAFoods.searchURL(q.terms, branded: false, key: usdaKey, limit: 20))) }
         async let packaged = result { try USDAFoods.decode(try await load(USDAFoods.searchURL(q.terms, branded: true, key: usdaKey))) }
         let answers = await [whole, packaged]
-        let found = q.rank(answers.flatMap { (try? $0.get()) ?? [] })
-        if !found.isEmpty { return found }
+        let usda = answers.flatMap { (try? $0.get()) ?? [] }
+        let found = q.rank(usda)
+        if found.prefix(5).contains(where: q.isAnswered) { return found }
 
-        // Not in the US database, or it's unavailable: try the worldwide one.
+        // Not in the US database, or it's unavailable: ask the worldwide one too.
         do {
-            return q.rank(try OpenFoodFacts.decodeSearch(try await load(OpenFoodFacts.searchURL(q.terms))))
+            return q.rank(try OpenFoodFacts.decodeSearch(try await load(OpenFoodFacts.searchURL(q.terms))) + usda)
         } catch {
-            // If the first database worked and simply had no match, say that instead.
-            if answers.contains(where: { (try? $0.get()) != nil }) { return [] }
+            // If the first database worked, show what it had, even if that's nothing.
+            if answers.contains(where: { (try? $0.get()) != nil }) { return found }
             throw error
         }
     }
@@ -58,13 +59,13 @@ struct FoodLookup: Sendable {
     func product(barcode: String) async throws -> FoodItem? {
         var problem: Error?
         do {
-            if let f = try OpenFoodFacts.decodeProduct(try await load(OpenFoodFacts.productURL(barcode), notFoundIsEmpty: true)) { return f }
+            if let f = try OpenFoodFacts.decodeProduct(try await load(OpenFoodFacts.productURL(barcode), notFoundIsEmpty: true)), f.isPlausible { return f }
         } catch { problem = error }
         do {
             // US labels are listed under their 12-digit number.
             let code = barcode.count == 13 && barcode.hasPrefix("0") ? String(barcode.dropFirst()) : barcode
             let foods = try USDAFoods.decode(try await load(USDAFoods.searchURL(code, branded: true, key: usdaKey, limit: 10)))
-            if let f = foods.first(where: { Barcode.same($0.barcode ?? "", barcode) }) { return f }
+            if let f = foods.first(where: { Barcode.same($0.barcode ?? "", barcode) && $0.isPlausible }) { return f }
         } catch { problem = problem ?? error }
         if let problem { throw problem }
         return nil
