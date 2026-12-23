@@ -2,8 +2,17 @@ import SwiftUI
 import PulseCore
 import PulseKit
 
-/// Today: streak, overall readiness, suggestions, food and drink, last night, key numbers and trends.
+/// Today has two sides, picked with the bar under the title. Overview: streak,
+/// readiness, suggestions, last night, key numbers and trends. Nutrition: food
+/// and drink against the user's goals.
 struct TodayView: View {
+    enum Page: String, CaseIterable, Identifiable {
+        case overview, nutrition
+        var id: Self { self }
+        var title: String { rawValue.capitalized }
+    }
+
+    @State var page = Page.overview
     @Environment(AppServices.self) private var services
     @Environment(IngestionStatus.self) private var status
     @Environment(SettingsStore.self) private var settings
@@ -22,20 +31,11 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 16) {
                     ScreenTitle(title: "Today") { if !gym.needingDetails.isEmpty { detailsButton } }
-                    StreakCard(streak: services.consistency)
-                    if status.isBackfilling || status.phase == .paused { BackfillBanner() }
+                    PageBar(pages: Page.allCases, selection: $page) { $0.title }
                 }
-                if model.loaded && !model.hasAnyData && !status.isBackfilling {
-                    noData
-                } else {
-                    overall
-                    if !model.advice.isEmpty { suggestions }
-                    NutritionSection()
-                    if let night = model.lastNight { lastNight(night) }
-                    glance
-                    trending
-                    Text("Scores and suggestions are estimates for general fitness, not medical advice.")
-                        .font(.caption).foregroundStyle(Midnight.tertiary)
+                switch page {
+                case .overview: overview
+                case .nutrition: NutritionPage()
                 }
             }
             .padding(20)
@@ -61,6 +61,24 @@ struct TodayView: View {
             .presentationBackground(Midnight.sheet)
         }
         .sheet(item: $logging) { LogAnythingView(request: $0) }
+    }
+
+    @ViewBuilder private var overview: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            StreakCard(streak: services.consistency)
+            if status.isBackfilling || status.phase == .paused { BackfillBanner() }
+        }
+        if model.loaded && !model.hasAnyData && !status.isBackfilling {
+            noData
+        } else {
+            overall
+            if !model.advice.isEmpty { suggestions }
+            if let night = model.lastNight { lastNight(night) }
+            glance
+            trending
+            Text("Scores and suggestions are estimates for general fitness, not medical advice.")
+                .font(.caption).foregroundStyle(Midnight.tertiary)
+        }
     }
 
     /// Workouts from Garmin, the Watch or other apps that could use details.

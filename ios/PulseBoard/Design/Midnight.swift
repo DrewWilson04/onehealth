@@ -145,6 +145,34 @@ struct ProgressBar: View {
     }
 }
 
+/// Bar under a screen title that switches between its pages.
+struct PageBar<Page: Hashable & Identifiable>: View {
+    let pages: [Page]
+    @Binding var selection: Page
+    let title: (Page) -> String
+    @Namespace private var highlight
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(pages) { p in
+                let selected = p == selection
+                Button { withAnimation(.snappy(duration: 0.25)) { selection = p } } label: {
+                    Text(title(p)).font(.subheadline.weight(.bold))
+                        .foregroundStyle(selected ? Midnight.background : Midnight.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background { if selected { Capsule().fill(Midnight.accent).matchedGeometryEffect(id: "selected", in: highlight) } }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(Midnight.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(Midnight.cardBorder, lineWidth: 1))
+    }
+}
+
 struct StatusDot: View {
     let color: Color
     var size: CGFloat = 10

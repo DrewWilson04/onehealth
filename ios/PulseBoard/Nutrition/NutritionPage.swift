@@ -3,9 +3,9 @@ import Charts
 import PulseCore
 import PulseKit
 
-/// One day of food and drink: totals against goals, the last week, and every
-/// entry by meal.
-struct NutritionView: View {
+/// The Nutrition side of Today. One day of food and drink: totals against
+/// goals, every entry by meal, and the last week. Sits in Today's scroll view.
+struct NutritionPage: View {
     @Environment(AppServices.self) private var services
     @Environment(SettingsStore.self) private var settings
     @Environment(IngestionStatus.self) private var status
@@ -33,35 +33,26 @@ struct NutritionView: View {
     private var day: DayKey { DayKey.today(services.calendar).addingDays(-daysAgo) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                VStack(alignment: .leading, spacing: 14) {
-                    dayPicker
-                    MidnightCard(padding: 18) {
-                        VStack(alignment: .leading, spacing: 16) {
-                            NutritionSummaryRows(model: model)
-                            Divider().overlay(Midnight.divider)
-                            WaterRow(ml: model.total(.water), canAdd: daysAgo == 0)
-                            if let s = extras { Text(s).font(.footnote).foregroundStyle(Midnight.secondary) }
-                        }
+        VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 14) {
+                dayPicker
+                MidnightCard(padding: 18) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        NutritionSummaryRows(model: model)
+                        Divider().overlay(Midnight.divider)
+                        WaterRow(ml: model.total(.water), canAdd: daysAgo == 0)
+                        if let s = extras { Text(s).font(.footnote).foregroundStyle(Midnight.secondary) }
                     }
-                    Button("Edit goals") { editingGoals = true }.buttonStyle(PillButtonStyle())
                 }
-                if daysAgo == 0 { add }
-                entries
-                if model.week.contains(where: { $0.kcal > 0 }) { week }
-                Text("Totals come from Apple Health, so food logged in your other apps counts too. Database numbers can be wrong, and this isn't medical advice.")
-                    .font(.caption).foregroundStyle(Midnight.tertiary)
+                Button("Edit goals") { editingGoals = true }.buttonStyle(PillButtonStyle())
             }
-            .padding(20)
-            .frame(maxWidth: 700)
-            .frame(maxWidth: .infinity)
+            if daysAgo == 0 { add }
+            entries
+            if model.week.contains(where: { $0.kcal > 0 }) { week }
+            Text("Totals come from Apple Health, so food logged in your other apps counts too. Database numbers can be wrong, and this isn't medical advice.")
+                .font(.caption).foregroundStyle(Midnight.tertiary)
         }
-        .background(Midnight.background.ignoresSafeArea())
-        .navigationTitle("Food and drink")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        .task(id: "\(day)-\(status.dataRevision)") { await model.load(services: services, day: day, detail: true) }
+        .loadWhenActive("\(day)-\(status.dataRevision)") { await model.load(services: services, day: day) }
         .sheet(item: $adding) { a in FoodSearchView(start: a == .scan ? .scan : .search("")) { adding = nil } }
         .sheet(isPresented: $editingGoals) { NavigationStack { NutritionGoalsView(isSheet: true) } }
         .confirmationDialog("Delete this entry?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),

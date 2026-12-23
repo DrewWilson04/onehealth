@@ -2,34 +2,6 @@ import SwiftUI
 import PulseCore
 import PulseKit
 
-/// Today's "Food and drink": calories, macros and water against the user's
-/// goals. Tapping it opens the full day.
-struct NutritionSection: View {
-    @Environment(AppServices.self) private var services
-    @Environment(IngestionStatus.self) private var status
-    @State private var model = NutritionModel()
-    @State private var adding = false
-
-    var body: some View {
-        let today = DayKey.today(services.calendar)
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Food and drink") {
-                Button("Add food") { adding = true }.font(.subheadline.weight(.semibold))
-            }
-            MidnightCard(padding: 18) {
-                VStack(alignment: .leading, spacing: 16) {
-                    NavigationLink { NutritionView() } label: { NutritionSummaryRows(model: model).contentShape(Rectangle()) }
-                        .buttonStyle(.plain)
-                    Divider().overlay(Midnight.divider)
-                    WaterRow(ml: model.total(.water), canAdd: true)
-                }
-            }
-        }
-        .loadWhenActive("\(today)-\(status.dataRevision)") { await model.load(services: services, day: today) }
-        .sheet(isPresented: $adding) { FoodSearchView(start: .search("")) { adding = false } }
-    }
-}
-
 /// Calorie ring next to protein, carbs and fat.
 struct NutritionSummaryRows: View {
     let model: NutritionModel

@@ -22,24 +22,20 @@ final class NutritionModel {
 
     func total(_ id: MetricID) -> Double { totals[id] ?? 0 }
 
-    func load(services: AppServices, day: DayKey, detail: Bool = false) async {
+    func load(services: AppServices, day: DayKey) async {
         let cal = services.calendar
         var sums: [MetricID: Double] = [:]
         for id in FoodDay.metrics + [.water] {
             sums[id] = (try? await services.store.aggregates(id, period: .day, from: day, to: day))?.first?.sum
         }
         var samples: [MetricID: [Sample]] = [:]
-        var water: [Sample] = []
-        var bars: [Bar] = []
-        if detail {
-            let from = day.date(cal), to = day.addingDays(1).date(cal)
-            for id in FoodDay.metrics {
-                samples[id] = ((try? await services.store.samples(id, from: from, to: to)) ?? []).filter { $0.start >= from }
-            }
-            water = ((try? await services.store.samples(.water, from: from, to: to)) ?? []).filter { $0.start >= from }
-            let rows = (try? await services.store.aggregates(.dietaryEnergy, period: .day, from: day.addingDays(-6), to: day)) ?? []
-            bars = DayKey.range(day.addingDays(-6), through: day).map { d in Bar(day: d, kcal: rows.first { $0.day == d }?.sum ?? 0) }
+        let from = day.date(cal), to = day.addingDays(1).date(cal)
+        for id in FoodDay.metrics {
+            samples[id] = ((try? await services.store.samples(id, from: from, to: to)) ?? []).filter { $0.start >= from }
         }
+        let water = ((try? await services.store.samples(.water, from: from, to: to)) ?? []).filter { $0.start >= from }
+        let rows = (try? await services.store.aggregates(.dietaryEnergy, period: .day, from: day.addingDays(-6), to: day)) ?? []
+        let bars = DayKey.range(day.addingDays(-6), through: day).map { d in Bar(day: d, kcal: rows.first { $0.day == d }?.sum ?? 0) }
         guard !Task.isCancelled else { return }
         totals = sums
         foods = FoodDay.foods(samples, calendar: cal)

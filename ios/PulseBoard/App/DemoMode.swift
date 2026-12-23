@@ -131,7 +131,7 @@ struct DemoScreen: ViewModifier {
         case "rows": NavigationStack { DemoRows() }
         case "collapsed":
             NavigationStack { ChallengesView() }
-        case "nutrition": NavigationStack { NutritionView() }
+        case "nutrition": NavigationStack { TodayView(page: .nutrition) }
         case "foodgoals": NavigationStack { NutritionGoalsView(isSheet: true) }
         case "biceps": MuscleGroupSheet(group: .arms) {}
         case "history": NavigationStack { GymHistoryView() }
