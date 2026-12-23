@@ -21,7 +21,7 @@ All of this is processed on your device. Text you type into the log is read on y
 
 ## What is stored in your iCloud
 
-- **Settings.** Goals, units, saved meals, preferred sources and layout choices sync between your devices through your private iCloud storage. We can't see it. You can turn off syncing for goals and saved meals in Account, then iCloud sync.
+- **Settings.** Goals, units, saved meals, preferred sources and similar choices sync between your devices through your private iCloud storage. We can't see it. You can turn off syncing for goals and saved meals in Account, then iCloud sync.
 - **Competitions.** See the next section.
 
 The app keeps its copy of your Apple Health data out of iCloud. Apple Health may sync separately under Apple's own privacy policy and your iCloud settings.

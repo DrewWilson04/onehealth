@@ -16,7 +16,7 @@ struct PermissionsView: View {
                 let limited = current.limitedSections()
                 Section {
                     if limited.isEmpty {
-                        Label("All dashboard sections have data.", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.bluishGreen)
+                        Label("Every section has data.", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.bluishGreen)
                     } else {
                         ForEach(DashboardSection.allCases.filter { limited[$0] != nil }) { s in
                             VStack(alignment: .leading, spacing: 4) {

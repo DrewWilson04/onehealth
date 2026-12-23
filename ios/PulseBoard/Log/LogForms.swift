@@ -166,7 +166,7 @@ struct SleepLogView: View {
         Form {
             DatePicker("Fell asleep", selection: $bed)
             DatePicker("Woke up", selection: $wake)
-            Text("Manually logged sleep is used for your dashboard but has no stages.").font(.caption).foregroundStyle(.secondary)
+            Text("Manually logged sleep counts toward your totals but has no stages.").font(.caption).foregroundStyle(.secondary)
         }
         .logForm("Sleep", canSave: wake > bed && wake.timeIntervalSince(bed) < 20 * 3600) {
             try await services.writer.logSleep(bedtime: bed, wake: wake)

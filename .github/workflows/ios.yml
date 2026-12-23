@@ -57,7 +57,7 @@ jobs:
           xcrun simctl launch "$UDID" "$ID"; shot setup 25
           for tab in today gym challenges account; do
             xcrun simctl terminate "$UDID" "$ID" || true
-            xcrun simctl launch "$UDID" "$ID" -demoTab $tab; shot $tab 12
+            xcrun simctl launch "$UDID" "$ID" -demoTab $tab -profile.startTab $tab; shot $tab 12
           done
           xcrun simctl spawn "$UDID" log show --last 3m --predicate 'process == "PulseBoard" AND messageType == fault' --style compact | tail -15 || true
       - uses: actions/upload-artifact@v4

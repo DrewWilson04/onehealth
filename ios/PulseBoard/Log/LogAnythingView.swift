@@ -136,7 +136,7 @@ struct LogAnythingView: View {
                 }
                 .padding(16)
                 .background(Midnight.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                Text("Saved to Apple Health.").font(.footnote).foregroundStyle(Midnight.tertiary)
+                Text("Saves to Apple Health when allowed.").font(.footnote).foregroundStyle(Midnight.tertiary)
             }
             ForEach(log.unrecognized, id: \.self) { s in
                 VStack(alignment: .leading, spacing: 10) {

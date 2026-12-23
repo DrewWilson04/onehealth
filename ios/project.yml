@@ -85,7 +85,7 @@ targets:
         BGTaskSchedulerPermittedIdentifiers:
           - $(BUNDLE_ID_PREFIX).pulseboard.backfill
           - $(BUNDLE_ID_PREFIX).pulseboard.refresh
-        NSHealthShareUsageDescription: "$(APP_NAME) reads your Apple Health data (activity, workouts, sleep, heart, vitals, body and nutrition) to build your dashboard, trends and scores. Your health data stays on your devices and is never uploaded, sold or used for advertising."
+        NSHealthShareUsageDescription: "$(APP_NAME) reads your Apple Health data (activity, workouts, sleep, heart, vitals, body and nutrition) to show your daily stats, trends, scores and muscle recovery. It stays on your devices. If you join a competition, friends in it see only your daily total for it, and your streak if you share it."
         NSHealthUpdateUsageDescription: "$(APP_NAME) saves the food, water, workouts, weight and other entries you log to Apple Health so they appear on your other devices and in other apps you choose."
         CKSharingSupported: true
         PBBundleIdPrefix: $(BUNDLE_ID_PREFIX)
