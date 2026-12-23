@@ -255,7 +255,7 @@ struct MuscleGroupSheet: View {
                 }
                 if let hit {
                     Text("\(GymFormat.when(hit.date)) · \(hit.workoutName)").font(.footnote).foregroundStyle(Midnight.secondary)
-                    Text(hit.exercises.map(GymFormat.exercise).joined(separator: "\n")).font(.footnote).foregroundStyle(Midnight.secondary)
+                    Text(hit.exercises.map { GymFormat.exercise($0) }.joined(separator: "\n")).font(.footnote).foregroundStyle(Midnight.secondary)
                 } else {
                     Text("Not logged yet").font(.footnote).foregroundStyle(Midnight.tertiary)
                 }
