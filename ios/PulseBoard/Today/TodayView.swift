@@ -21,6 +21,7 @@ struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 16) {
+                    versionLabel
                     ScreenTitle(title: "Today") { if !gym.needingDetails.isEmpty { detailsButton } }
                     StreakCard(streak: services.consistency)
                     if status.isBackfilling || status.phase == .paused { BackfillBanner() }
@@ -60,6 +61,13 @@ struct TodayView: View {
             .presentationBackground(Midnight.sheet)
         }
         .sheet(item: $logging) { LogAnythingView(request: $0) }
+    }
+
+    /// Counts up with every install, so it's clear which build is on the phone.
+    private var versionLabel: some View {
+        Text("New version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "")")
+            .font(.caption2).foregroundStyle(Midnight.secondary)
+            .frame(maxWidth: .infinity)
     }
 
     /// Workouts from Garmin, the Watch or other apps that could use details.

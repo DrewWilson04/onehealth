@@ -34,11 +34,12 @@ if [ -z "$DEVICE" ]; then
   exit 1
 fi
 
-echo "Building for iPhone $DEVICE. The first build takes several minutes."
+NUMBER=$(../scripts/build-number.sh next)
+echo "Building version $NUMBER for iPhone $DEVICE. The first build takes several minutes."
 mkdir -p build
 if ! xcodebuild -project PulseBoard.xcodeproj -scheme PulseBoard -destination "id=$DEVICE" \
     -derivedDataPath build/DerivedData -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
-    build > build/last-build.log 2>&1; then
+    CURRENT_PROJECT_VERSION="$NUMBER" build > build/last-build.log 2>&1; then
   echo "The build failed:"
   grep -E "error:|errSec" build/last-build.log | sort -u | head -30 || true
   echo "Full log: ios/build/last-build.log"
@@ -47,5 +48,6 @@ fi
 
 APP=$(find build/DerivedData/Build/Products/Debug-iphoneos -maxdepth 1 -name '*.app' | head -1)
 xcrun devicectl device install app --device "$DEVICE" "$APP"
+../scripts/build-number.sh save "$NUMBER"
 BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
 xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE" || echo "Installed. Unlock the phone and open the app."
