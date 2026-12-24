@@ -30,6 +30,7 @@ struct ChallengesView: View {
                 StreakCard(streak: services.consistency)
                 CollapsibleSection("\(PulseKitConfig.appName) challenges", key: "app") { AppChallengesSection(model: app, today: today) }
                 goalList
+                if friends.status == .available { FriendsSection() }
                 friendList
             }
             .padding(20)
@@ -53,7 +54,7 @@ struct ChallengesView: View {
     }
 
     private func syncFriends() async {
-        await friends.refresh()
+        await services.refreshFriends()
         await services.syncFriendScores(force: true)
         await services.refreshConsistency()
     }
@@ -107,7 +108,7 @@ struct ChallengesView: View {
     // MARK: Friends
 
     private var friendList: some View {
-        CollapsibleSection("With friends", key: "friends") {
+        CollapsibleSection("Competitions", key: "friends") {
             switch friends.status {
             case .checking:
                 MidnightCard { ProgressView("Checking iCloud…").frame(maxWidth: .infinity) }
@@ -276,7 +277,10 @@ private struct NameEditor: ViewModifier {
                     guard !n.isEmpty else { return }
                     services.friends.displayName = n
                     onSaved()
-                    Task { await services.syncFriendScores(force: true) }
+                    Task {
+                        await services.syncFriendScores(force: true)
+                        await services.people.refresh()
+                    }
                 }
             } message: { Text("Friends see this on leaderboards.") }
     }

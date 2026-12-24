@@ -61,6 +61,8 @@ enum DemoMode {
                                            exercises: [GymExercise(name: "Barbell curl", sets: 3, reps: 10, muscles: [.biceps])], isSample: true))
         }
         services.friends.displayName = "Alex"
+        services.friends.loadExample()
+        services.people.loadExample()
         await services.refreshScores(force: true)
         services.todayScores[.strain] = ScoreResult(kind: .strain, day: today, value: 11.4)
         services.todayScores[.energy] = ScoreResult(kind: .energy, day: today, value: 64)
@@ -131,6 +133,11 @@ struct DemoScreen: ViewModifier {
         case "rows": NavigationStack { DemoRows() }
         case "collapsed":
             NavigationStack { ChallengesView() }
+        case "addfriend": AddFriendView()
+        case "notifications": NavigationStack { NotificationSettingsView() }
+        case "friends": NavigationStack { FriendsListView() }
+        case "red", "blue":
+            NavigationStack { AccountView() }.onAppear { AccentStore.shared.choice = AccentChoice(rawValue: name ?? "") ?? .yellow }
         case "nutrition": NavigationStack { TodayView(page: .nutrition) }
         case "foodgoals": NavigationStack { NutritionGoalsView(isSheet: true) }
         case "biceps": MuscleGroupSheet(group: .arms) {}

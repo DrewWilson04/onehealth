@@ -16,7 +16,8 @@ enum Midnight {
     static let secondary = Color(hex: 0xA0A6B1)
     static let tertiary = Color(hex: 0x8A909C)
 
-    static let accent = Color(hex: 0xC8F560)
+    /// Yellow, red or blue: the user picks in Account.
+    static var accent: Color { AccentStore.shared.choice.color }
     static let sleep = Color(hex: 0x9B8CFF)
     static let strain = Color(hex: 0x4CC2FF)
     static let energy = Color(hex: 0xFFB547)
@@ -181,27 +182,39 @@ struct StatusDot: View {
 
 /// Primary lime capsule button.
 struct PrimaryButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.headline.weight(.heavy))
-            .foregroundStyle(Midnight.background)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Midnight.accent.opacity(configuration.isPressed ? 0.8 : 1), in: Capsule())
+    func makeBody(configuration: Configuration) -> some View { Label(configuration: configuration) }
+
+    /// A view of its own, so it redraws when the app color changes.
+    private struct Label: View {
+        let configuration: Configuration
+        var body: some View {
+            configuration.label
+                .font(.headline.weight(.heavy))
+                .foregroundStyle(Midnight.background)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(Midnight.accent.opacity(configuration.isPressed ? 0.8 : 1), in: Capsule())
+        }
     }
 }
 
 /// Dark pill button (secondary actions in headers).
 struct PillButtonStyle: ButtonStyle {
     var filled = false
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(filled ? Midnight.background : Midnight.text)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 44)
-            .background(filled ? Midnight.accent : Midnight.card, in: Capsule())
-            .overlay(Capsule().strokeBorder(filled ? Color.clear : Midnight.cardBorder, lineWidth: 1))
-            .opacity(configuration.isPressed ? 0.8 : 1)
+    func makeBody(configuration: Configuration) -> some View { Label(configuration: configuration, filled: filled) }
+
+    private struct Label: View {
+        let configuration: Configuration
+        let filled: Bool
+        var body: some View {
+            configuration.label
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(filled ? Midnight.background : Midnight.text)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(filled ? Midnight.accent : Midnight.card, in: Capsule())
+                .overlay(Capsule().strokeBorder(filled ? Color.clear : Midnight.cardBorder, lineWidth: 1))
+                .opacity(configuration.isPressed ? 0.8 : 1)
+        }
     }
 }
 

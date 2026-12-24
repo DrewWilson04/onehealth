@@ -62,6 +62,39 @@ These are **never counted**:
   - Update the App Privacy answers and the privacy policy.
   - Set `CHALLENGES_PREVIEW = NO` for the App Store if the server isn't ready (App Review 2.1 / 2.3).
 
+## Friends (built)
+
+Adding friends uses iCloud too (`FriendDirectory` in PulseKit; rules in `FriendBook`, `Username`, `FriendCode` and `InvitationSeal` in PulseCore, tested).
+
+**Ways to add someone.** Each one only sends a request, which the other person accepts:
+- **Link or QR code.** An iCloud share of a tiny record whose name holds the person's ID. The app reads the ID and never joins the share, so one link works for any number of people.
+- **Username.** Exact matches only.
+- **5-digit code.** Lasts 10 minutes. There are only 100,000, so they can't be permanent.
+- **People from your competitions.** They already share the same iCloud ID.
+
+**Public database records** (readable by anyone using the app, changeable only by their creator):
+
+| Type | Record name | Fields |
+|---|---|---|
+| `FriendProfile` | `profile-<id>` | name, username, key (for sealing invitations) |
+| `FriendUsername` | `username-<name>` | owner |
+| `FriendCode` | `code-<digits>` | owner, expiresAt |
+| `FriendLink` | `link-<from>-<to>` | from, to, name, username, toName, toUsername |
+| `CompetitionInvite` | `invite-<challenge>-<from>-<to>` | from, to, challenge, sealed |
+
+- Two people are friends when each has a link to the other. Removing someone deletes your link.
+- A username is a record name, and iCloud lets only one person create it. That makes usernames unique without a server.
+- iCloud stamps each record with its creator. Records whose creator doesn't match who they claim to be from are ignored.
+- Invitations are sealed (HPKE) to the friend's key, because the competition link inside lets anyone join.
+
+**Private database** (`friends` zone): declined and blocked people, dismissed invitations and the private key, encrypted, plus the record behind your friend link.
+
+**Before TestFlight.** In the CloudKit Console, check that `FriendLink` and `CompetitionInvite` have *Queryable* indexes on `from` and `to`, remove any indexes on `FriendProfile`, `FriendUsername` and `FriendCode` so people can't be listed, then deploy the schema to Production.
+
+**Limits.** No push notification for requests yet: they show as a badge on Challenges when the app opens. Codes from people who never open the app again stay taken. Offensive usernames aren't filtered.
+
+**When a server is worth it.** iCloud covers friends and competitions of up to about 100 people. Public leaderboards, Android or web friends, cheat checks, moderation tools, or Apple rejecting health totals in iCloud (5.1.3) need one. `FriendsService` and `FriendDirectory` are the parts to swap.
+
 ## Friend competitions (built)
 
 The **Friends** tab replaces the sample-participant preview. It's built on CloudKit sharing, so there's no server of our own:

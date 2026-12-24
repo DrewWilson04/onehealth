@@ -45,6 +45,7 @@ private struct MainTabs: View {
     @State private var tab = Profile.shared.startTab
     @State private var visited: Set<AppTab> = [Profile.shared.startTab]
     @State private var logging: LogRequest?
+    @State private var addingFriend = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -61,6 +62,15 @@ private struct MainTabs: View {
         }
         .background(Midnight.background.ignoresSafeArea())
         .sheet(item: $logging) { LogAnythingView(request: $0) }
+        .sheet(isPresented: $addingFriend) { AddFriendView() }
+        .onChange(of: services.people.openedLink, initial: true) { _, id in
+            guard id != nil else { return }
+            Task {
+                // If Add friends is already open, it picks the link up itself.
+                try? await Task.sleep(for: .milliseconds(400))
+                if services.people.openedLink != nil { select(.challenges); addingFriend = true }
+            }
+        }
         .alert("You joined \(services.friends.justJoined ?? "")",
                isPresented: Binding(get: { services.friends.justJoined != nil }, set: { if !$0 { services.friends.justJoined = nil } })) {
             Button("See it") { select(.challenges) }
@@ -103,10 +113,19 @@ private struct MainTabs: View {
         .overlay(alignment: .top) { Rectangle().fill(Midnight.cardBorder).frame(height: 1) }
     }
 
+    /// Friend requests and competition invitations to answer.
+    private func waiting(_ t: AppTab) -> Int { t == .challenges ? services.people.waiting : 0 }
+
     private func item(_ t: AppTab) -> some View {
         Button { select(t) } label: {
             VStack(spacing: 4) {
                 Image(systemName: t.symbol).font(.system(size: 20))
+                    .overlay(alignment: .topTrailing) {
+                        if waiting(t) > 0 {
+                            Text("\(waiting(t))").font(.caption2.weight(.heavy)).foregroundStyle(Midnight.text)
+                                .frame(minWidth: 17, minHeight: 17).background(Midnight.heart, in: Capsule()).offset(x: 12, y: -6)
+                        }
+                    }
                 Text(t.title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(t == tab ? Midnight.accent : Midnight.tertiary)
@@ -115,5 +134,6 @@ private struct MainTabs: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(t == tab ? .isSelected : [])
+        .accessibilityValue(waiting(t) > 0 ? "\(waiting(t)) waiting" : "")
     }
 }
