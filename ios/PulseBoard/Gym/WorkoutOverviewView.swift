@@ -114,8 +114,11 @@ struct WorkoutOverviewView: View {
                 }
                 ProgressBar(progress: w.focus(m), color: Midnight.accent.opacity(BodyModel.shade(w.focus(m))))
                 if open {
-                    Text(hits.map { GymFormat.exercise($0, imperial: imperial) }.joined(separator: "\n"))
-                        .font(.footnote).foregroundStyle(Midnight.secondary)
+                    ForEach(hits) { e in
+                        Text(AttributedString("\(e.name) ") + GymFormat.detailWithWeight(e, imperial: imperial))
+                            .font(.footnote).foregroundStyle(Midnight.secondary)
+                            .accessibilityLabel("\(e.name) \(GymFormat.spoken(e, imperial: imperial))")
+                    }
                     if let d = gym.recovery.readyDate(m) {
                         Text("\(GymFormat.ready(d)) (estimate)").font(.footnote).foregroundStyle(gym.recovery.status(m).color)
                     }
@@ -233,7 +236,8 @@ struct WorkoutOverviewView: View {
                                 }
                             }
                             Spacer()
-                            Text(GymFormat.detail(e, imperial: imperial)).font(.subheadline.monospacedDigit()).foregroundStyle(Midnight.secondary)
+                            Text(GymFormat.detailWithWeight(e, imperial: imperial)).font(.subheadline.monospacedDigit()).foregroundStyle(Midnight.secondary)
+                                .accessibilityLabel(GymFormat.spoken(e, imperial: imperial))
                         }
                         .padding(16)
                         .accessibilityElement(children: .combine)

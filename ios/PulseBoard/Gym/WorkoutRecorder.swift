@@ -19,7 +19,8 @@ enum WorkoutRecorder {
     static func writeToHealth(_ w: GymWorkout, services: AppServices) async throws -> String {
         let minutes = w.durationMinutes ?? estimatedMinutes(w.exercises)
         let sets = w.strength.flatMap { e in
-            (0..<e.sets).map { _ in ExerciseSet(exercise: e.name, reps: e.reps ?? 0, weightKg: e.weightKg, durationSeconds: e.holdSeconds.map(Double.init)) }
+            (0..<e.sets).map { _ in ExerciseSet(exercise: e.name, reps: e.reps ?? 0, weightKg: e.weightKg, durationSeconds: e.holdSeconds.map(Double.init),
+                                               equipment: e.equipment) }
         }
         let distance = w.cardio.compactMap(\.distanceMeters).reduce(0, +)
         return try await services.writer.logWorkout(

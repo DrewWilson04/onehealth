@@ -141,13 +141,13 @@ struct LogAnythingView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(log.exercises) { e in
                         VStack(alignment: .leading, spacing: 2) {
-                            line(e.name, GymFormat.detail(e, imperial: units.imperial))
+                            line(e.name, GymFormat.detailWithWeight(e, imperial: units.imperial), spoken: GymFormat.spoken(e, imperial: units.imperial))
                             Text(e.muscles.isEmpty ? "Not matched to a muscle" : e.muscles.map(\.shortName).joined(separator: " · "))
                                 .font(.caption).foregroundStyle(e.muscles.isEmpty ? Midnight.tertiary : Midnight.accent)
                         }
                     }
-                    if let ml = log.waterML { line("Water", Fmt.value(ml, metric: MetricRegistry.type(.water)!)) }
-                    if let kg = log.bodyWeightKg { line("Weight", Fmt.value(kg, metric: MetricRegistry.type(.bodyMass)!)) }
+                    if let ml = log.waterML { line("Water", AttributedString(Fmt.value(ml, metric: MetricRegistry.type(.water)!))) }
+                    if let kg = log.bodyWeightKg { line("Weight", AttributedString(Fmt.value(kg, metric: MetricRegistry.type(.bodyMass)!))) }
                     Divider().overlay(Midnight.divider)
                     DatePicker("When", selection: $date, in: ...Date()).font(.subheadline)
                 }
@@ -166,8 +166,8 @@ struct LogAnythingView: View {
                     if ExerciseLibrary.find(s) != nil || CardioLibrary.find(s) != nil {
                         Text("Add sets and reps, like 3x10, or minutes.").font(.footnote).foregroundStyle(Midnight.secondary)
                     }
-                    Button("Find nutrition") { other = .food(s) }.buttonStyle(PillButtonStyle(filled: true))
-                    Text("Food? Its name is sent to a food database to look it up.").font(.footnote).foregroundStyle(Midnight.secondary)
+                    Button("Find food") { other = .food(s) }.buttonStyle(PillButtonStyle(filled: true))
+                    Text("Food? Its name is sent to two food databases to look it up.").font(.footnote).foregroundStyle(Midnight.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
@@ -176,11 +176,12 @@ struct LogAnythingView: View {
         }
     }
 
-    private func line(_ a: String, _ b: String) -> some View {
+    private func line(_ a: String, _ b: AttributedString, spoken: String? = nil) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(a).font(.headline).foregroundStyle(Midnight.text)
             Spacer()
             Text(b).font(.subheadline.monospacedDigit()).foregroundStyle(Midnight.secondary)
+                .accessibilityLabel(spoken ?? String(b.characters))
         }
     }
 

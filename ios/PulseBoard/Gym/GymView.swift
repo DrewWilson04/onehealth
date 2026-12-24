@@ -295,23 +295,49 @@ enum GymFormat {
     }
 
     /// "Bench press 4 × 8" / "Run 5 km, 27 min".
-    static func exercise(_ e: GymExercise, imperial: Bool? = nil) -> String {
-        let d = detail(e, imperial: imperial)
+    static func exercise(_ e: GymExercise) -> String {
+        let d = detail(e)
         return d.isEmpty ? e.name : "\(e.name) \(d)"
     }
 
-    static func detail(_ e: GymExercise, imperial: Bool? = nil) -> String {
+    /// Sets and reps, time or distance, without the weight.
+    static func detail(_ e: GymExercise) -> String {
         if e.isCardio {
             return [e.distanceMeters.map { distance($0) }, e.minutes.map { Fmt.duration(minutes: $0) }].compactMap { $0 }.joined(separator: ", ")
         }
         var out = "\(e.sets) \(e.sets == 1 ? "set" : "sets")"
         if let r = e.reps { out = "\(e.sets) × \(r)" }
         if let s = e.holdSeconds { out = (e.sets == 1 ? "" : "\(e.sets) × ") + (s >= 120 && s % 60 == 0 ? "\(s / 60) min" : "\(s) sec") }
-        if let kg = e.weightKg, let imperial {
-            let v = imperial ? kg / 0.45359237 : kg
-            out += " · \(v.formatted(.number.precision(.fractionLength(0...1)))) \(imperial ? "lb" : "kg")"
-        }
         return out
+    }
+
+    /// "4 × 8 · 185 lb", with a small raised bb, db or m after the number.
+    static func detailWithWeight(_ e: GymExercise, imperial: Bool) -> AttributedString {
+        var out = AttributedString(detail(e))
+        if !e.isCardio, let kg = e.weightKg { out += AttributedString(" · ") + weight(kg, e.shownEquipment, imperial: imperial) }
+        return out
+    }
+
+    static func weight(_ kg: Double, _ equipment: Equipment?, imperial: Bool) -> AttributedString {
+        var out = AttributedString(number(kg, imperial: imperial))
+        if let label = equipment?.label {
+            var raised = AttributedString(label)
+            raised.font = .caption2.weight(.semibold)
+            raised.baselineOffset = 5
+            out += raised
+        }
+        return out + AttributedString(imperial ? " lb" : " kg")
+    }
+
+    /// The same for VoiceOver: "4 × 8, 185 lb, dumbbell".
+    static func spoken(_ e: GymExercise, imperial: Bool) -> String {
+        guard !e.isCardio, let kg = e.weightKg else { return detail(e) }
+        let with = e.shownEquipment.flatMap { $0.label == nil ? nil : ", \($0.rawValue)" } ?? ""
+        return "\(detail(e)), \(number(kg, imperial: imperial)) \(imperial ? "lb" : "kg")\(with)"
+    }
+
+    private static func number(_ kg: Double, imperial: Bool) -> String {
+        (imperial ? kg / 0.45359237 : kg).formatted(.number.precision(.fractionLength(0...1)))
     }
 
     static func distance(_ m: Double) -> String {

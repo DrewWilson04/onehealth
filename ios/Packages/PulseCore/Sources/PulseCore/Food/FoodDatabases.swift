@@ -4,9 +4,10 @@ import Foundation
 public enum USDAFoods {
     public static func searchURL(_ query: String, branded: Bool, key: String, limit: Int = 50) -> URL? {
         var c = URLComponents(string: "https://api.nal.usda.gov/fdc/v1/foods/search")!
+        // One dataType each: the service often answers 400 to a comma-separated list.
+        let types = branded ? ["Branded"] : ["Foundation", "SR Legacy", "Survey (FNDDS)"]
         c.queryItems = [URLQueryItem(name: "api_key", value: key), URLQueryItem(name: "query", value: query),
-                        URLQueryItem(name: "dataType", value: branded ? "Branded" : "Foundation,SR Legacy,Survey (FNDDS)"),
-                        URLQueryItem(name: "pageSize", value: "\(limit)")]
+                        URLQueryItem(name: "pageSize", value: "\(limit)")] + types.map { URLQueryItem(name: "dataType", value: $0) }
         // The service refuses plain brackets, which URLComponents leaves in.
         c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "(", with: "%28").replacingOccurrences(of: ")", with: "%29")
         return c.url

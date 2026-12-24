@@ -162,7 +162,7 @@ public struct FoodQuery: Sendable, Hashable {
     }
 
     /// How many of the words the food's name and brand have, 0 to 1.
-    private func coverage(_ f: FoodItem) -> Double {
+    func coverage(_ f: FoodItem) -> Double {
         let text = "\(f.name) \(f.brand ?? "")".lowercased()
         return Double(words.filter { Self.covers(text, $0) }.count) / Double(max(1, words.count))
     }
@@ -176,9 +176,13 @@ public struct FoodQuery: Sendable, Hashable {
 
     /// Best matches first, without repeats, mistakes or entries that have no nutrition.
     public func rank(_ foods: [FoodItem], limit: Int = 25) -> [FoodItem] {
-        guard !words.isEmpty else { return Array(foods.filter(\.isPlausible).prefix(limit)) }
+        scored(foods).prefix(limit).map(\.food)
+    }
+
+    func scored(_ foods: [FoodItem]) -> [(food: FoodItem, score: Double)] {
+        guard !words.isEmpty else { return foods.filter(\.isPlausible).map { ($0, 0) } }
         var seen = Set<String>()
-        return foods.enumerated().compactMap { i, f -> (FoodItem, Double)? in
+        return foods.enumerated().compactMap { i, f -> (food: FoodItem, score: Double)? in
             guard f.isPlausible, f.base.kcal > 0 || f.base.protein + f.base.carbs + f.base.fat > 0 || f.name.lowercased().contains("water") else { return nil }
             let hits = coverage(f)
             guard hits > 0 else { return nil }
@@ -190,6 +194,5 @@ public struct FoodQuery: Sendable, Hashable {
         }
         .sorted { $0.1 > $1.1 }
         .filter { seen.insert("\($0.0.fullName.lowercased())|\(Int(($0.0.perServing ?? $0.0.base).kcal.rounded()))").inserted }
-        .prefix(limit).map(\.0)
     }
 }

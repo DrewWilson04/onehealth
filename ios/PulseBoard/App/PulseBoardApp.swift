@@ -20,6 +20,17 @@ struct PulseBoardApp: App {
                 .environment(AppServices.shared.ai)
                 #if DEBUG
                 .task { await DemoMode.prepareIfRequested() }
+                .task {
+                    guard UserDefaults.standard.bool(forKey: "notifyCheck") else { return }
+                    try? await Task.sleep(for: .seconds(8))
+                    for line in await Notifier.shared.waiting() { print("CHECK \(line)") }
+                    print("CHECK done")
+                }
+                .task {
+                    guard UserDefaults.standard.bool(forKey: "friendsCheck") else { return }
+                    for line in await AppServices.shared.people.check() { print("CHECK \(line)") }
+                    print("CHECK done")
+                }
                 #endif
         }
         .onChange(of: scenePhase) { _, phase in

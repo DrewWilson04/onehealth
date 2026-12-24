@@ -3,9 +3,9 @@ import PulseCore
 import PulseKit
 
 /// First-run setup: agreements, name, Apple Health, about you, goals, friends,
-/// baseline. Also shown to existing users when the terms version changes.
+/// notifications, baseline. Also shown to existing users when the terms version changes.
 struct SetupView: View {
-    enum Step: Int, CaseIterable { case welcome, agree, name, health, you, goals, friends, baseline }
+    enum Step: Int, CaseIterable { case welcome, agree, name, health, you, goals, friends, notifications, baseline }
 
     @Environment(AppServices.self) private var services
     @Environment(SettingsStore.self) private var settings
@@ -28,6 +28,7 @@ struct SetupView: View {
     @State private var exercise = 30.0
     @State private var sleepHours = 8.0
     @State private var goalsEdited = false
+    @State private var notify = NotificationLevel.few
     @State private var document: LegalDocument?
     @FocusState private var typing: Bool
 
@@ -131,6 +132,8 @@ struct SetupView: View {
         case .goals:
             saveGoals()
             move(1)
+        // If iOS says no, setup goes on; Account explains how to allow them.
+        case .notifications: run { await Notifier.shared.choose(notify) }
         case .baseline:
             Profile.shared.setupComplete = true
             Task { await services.refreshConsistency() }
@@ -157,6 +160,7 @@ struct SetupView: View {
         case .you: you
         case .goals: goals
         case .friends: friends
+        case .notifications: notifications
         case .baseline: building
         }
     }
@@ -322,11 +326,19 @@ struct SetupView: View {
 
     private var friends: some View {
         Group {
-            title("Compete with friends", "Start a competition from the Challenges tab and send an invite link.")
-            point("person.2.fill", Midnight.strain, "What they see", "Your name and one daily total for that competition, such as steps. Nothing else from Apple Health.")
+            title("Compete with friends", "Add friends from the Challenges tab, then invite them to a competition.")
+            point("person.2.fill", Midnight.strain, "What they see", "In a competition: your name and one daily total, such as steps. Nothing else from Apple Health.")
             ShareStreakToggle().padding(16).background(Midnight.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             Text("This is shared through Apple's iCloud. You can turn it off or leave a competition at any time in Account.")
                 .font(.footnote).foregroundStyle(Midnight.tertiary)
+        }
+    }
+
+    private var notifications: some View {
+        Group {
+            title("Want a push?", "Pick how often you'd like some motivation. Your iPhone asks before we send any.")
+            NotificationLevelPicker(selection: $notify)
+            Text("Change this, or the times, in Account.").font(.footnote).foregroundStyle(Midnight.tertiary)
         }
     }
 

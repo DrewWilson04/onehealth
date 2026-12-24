@@ -149,6 +149,15 @@ private struct ExerciseFields: View {
                 field(units.weightUnit, Binding(get: { exercise.weightKg.map { $0 / units.toKg(1) } }, set: { exercise.weightKg = $0.map(units.toKg) }), decimal: true)
             }
         }
+        if !exercise.isCardio, exercise.weightKg != nil {
+            Picker("Equipment", selection: Binding(get: { exercise.shownEquipment }, set: { exercise.equipment = $0 })) {
+                if exercise.shownEquipment == nil { Text("Choose").tag(Equipment?.none) }
+                Text("Barbell (bb)").tag(Equipment?.some(.barbell))
+                Text("Dumbbell (db)").tag(Equipment?.some(.dumbbell))
+                Text("Machine or cable (m)").tag(Equipment?.some(.machine))
+                Text("Something else").tag(Equipment?.some(.other))
+            }
+        }
         if exercise.muscles.isEmpty || ExerciseLibrary.muscles(for: exercise.name) == nil, !exercise.isCardio {
             Picker("Main muscle", selection: Binding(get: { exercise.muscles.first }, set: { exercise.muscles = $0.map { [$0] } ?? [] })) {
                 Text("Choose").tag(Muscle?.none)
@@ -161,6 +170,7 @@ private struct ExerciseFields: View {
 
     private func rename(_ name: String) {
         exercise.name = name
+        if let e = Equipment.named(in: name) { exercise.equipment = e }
         if !exercise.isCardio, let m = ExerciseLibrary.muscles(for: name) { exercise.muscles = m }
     }
 

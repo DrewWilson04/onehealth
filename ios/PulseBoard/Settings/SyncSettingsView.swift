@@ -30,10 +30,11 @@ struct SyncSettingsView: View {
 
             Section {
                 Label("Your name and one daily total for each competition you join, plus your streak if you share it.", systemImage: "person.2.fill")
+                Label("If you turn on friends: your name, username, and who you've added.", systemImage: "person.badge.plus")
             } header: {
                 Text("Shared with friends through iCloud")
             } footer: {
-                Text("Only people in that competition can see it.")
+                Text("Only people in a competition see its totals. Names, usernames and friend links are in a shared area that anyone using the app can look up. No health data goes there.")
             }
 
             Section {

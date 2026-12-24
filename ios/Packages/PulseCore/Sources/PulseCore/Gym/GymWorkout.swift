@@ -7,6 +7,8 @@ public struct GymExercise: Codable, Hashable, Sendable, Identifiable {
     public var sets: Int
     public var reps: Int?
     public var weightKg: Double?
+    /// Set when the user said what they used. See `shownEquipment`.
+    public var equipment: Equipment?
     /// Cardio pieces ("20 min on the bike").
     public var minutes: Double?
     public var distanceMeters: Double?
@@ -16,7 +18,7 @@ public struct GymExercise: Codable, Hashable, Sendable, Identifiable {
     public var muscles: [Muscle]
 
     public init(id: UUID = UUID(), name: String, sets: Int = 1, reps: Int? = nil, weightKg: Double? = nil,
-                minutes: Double? = nil, distanceMeters: Double? = nil, holdSeconds: Int? = nil, muscles: [Muscle]) {
+                minutes: Double? = nil, distanceMeters: Double? = nil, holdSeconds: Int? = nil, equipment: Equipment? = nil, muscles: [Muscle]) {
         self.id = id
         self.name = name
         self.sets = sets
@@ -25,10 +27,12 @@ public struct GymExercise: Codable, Hashable, Sendable, Identifiable {
         self.minutes = minutes
         self.distanceMeters = distanceMeters
         self.holdSeconds = holdSeconds
+        self.equipment = equipment
         self.muscles = muscles
     }
 
     public var isCardio: Bool { minutes != nil || distanceMeters != nil }
+    public var shownEquipment: Equipment? { equipment ?? Equipment.usual(for: name) }
 }
 
 /// A workout as the Gym tab sees it. New fields are optional so workouts saved

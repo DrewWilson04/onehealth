@@ -1,5 +1,6 @@
 import UIKit
 import BackgroundTasks
+import UserNotifications
 import PulseKit
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
@@ -7,6 +8,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         PulseKitConfig.bootstrap()
         WatchBridge.shared.activate()
+        UNUserNotificationCenter.current().delegate = Notifier.shared
         registerBackgroundTasks()
         // HealthKit background delivery requires observer queries to be set up
         // at launch, including background launches triggered by HealthKit.

@@ -9,6 +9,7 @@ This policy explains what {{APP}} does with your information. {{APP}} is made by
 - Your health data stays on your devices. We have no servers and no accounts, so we never receive it.
 - We don't sell your data, use it for advertising, or include advertising or analytics tools.
 - If you join a competition with friends, the people in it see your name, one daily total for that competition, and your streak if you choose to share it.
+- If you turn on friends, your name, username and who you've added are kept in a shared iCloud area where people using the app can look you up. No health data goes there.
 - If you look up a food, its name or barcode goes to a public food database.
 - You can delete everything the app stores from Account, then Privacy controls.
 
@@ -21,12 +22,28 @@ This policy explains what {{APP}} does with your information. {{APP}} is made by
 
 All of this is processed on your device, except food lookups, described below. Text you type into the log is read on your device. Written insights, where available, are produced on your device by Apple Intelligence.
 
+## Notifications
+
+Notifications are off until you choose them. Your iPhone creates them itself, so nothing is sent to us or anyone else. The evening summary can include steps, exercise minutes, workouts and sleep, which may show on your lock screen or a paired watch. iPhone Settings, then Notifications, controls when previews show.
+
 ## What is stored in your iCloud
 
 - **Settings.** Goals, units, saved meals, preferred sources and similar choices sync between your devices through your private iCloud storage. We can't see it. You can turn off syncing for goals and saved meals in Account, then iCloud sync.
-- **Competitions.** See the next section.
+- **Friends.** If you turn on friends, who you declined or blocked, and a key that opens invitations sent to you. We can't see these.
+- **Friends and competitions.** See the next two sections for what other people can see.
 
 The app keeps its copy of your Apple Health data out of iCloud. Apple Health may sync separately under Apple's own privacy policy and your iCloud settings.
+
+## Adding friends
+
+Friends are off until you turn them on. Turning them on puts a small entry in the app's shared iCloud area, which Apple runs and which works like a public directory:
+
+- the name you chose, and a username if you pick one
+- a random iCloud ID for this app
+- a 5-digit code, only when you ask for one; it stops working after 10 minutes
+- who you've asked to be friends, and invitations to competitions, which are sealed so only the friend you invited can open them
+
+Anyone using the app can look you up with your exact username, a current code or your friend link, and everyone has to accept a request before you're friends. Treat your name, username and who you've added as visible to others, and to us, because we manage that area. No health data goes there. "Delete my data" removes your entry, and you can remove or block people at any time.
 
 ## Competitions with friends
 

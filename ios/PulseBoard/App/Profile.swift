@@ -52,6 +52,7 @@ final class Profile {
         birthday = nil
         acceptedTermsVersion = 0
         hiddenPeople = []
+        AccentStore.shared.choice = .yellow
         setupComplete = false
     }
 }

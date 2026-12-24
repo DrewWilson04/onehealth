@@ -43,7 +43,7 @@ struct WorkoutLogView: View {
                 Section {
                     ForEach(sets) { s in
                         LabeledContent(s.exercise) {
-                            Text("\(s.reps) × \(s.weightKg.map { "\(($0 / (u.imperial ? 0.45359237 : 1)).formatted(.number.precision(.fractionLength(0...1)))) \(u.weightUnit)" } ?? "BW")")
+                            Text(AttributedString("\(s.reps) × ") + (s.weightKg.map { GymFormat.weight($0, Equipment.usual(for: s.exercise), imperial: u.imperial) } ?? AttributedString("BW")))
                         }
                     }
                     .onDelete { sets.remove(atOffsets: $0) }
