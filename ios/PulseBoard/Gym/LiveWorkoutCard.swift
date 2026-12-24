@@ -23,12 +23,11 @@ struct LiveWorkoutCard: View {
         Group {
             if let w = gym.live { card(w) } else { start }
         }
-        .confirmationDialog("Did you record this on a watch too?", isPresented: $finishing, titleVisibility: .visible) {
-            Button("Yes, merge them") { finish(watch: true) }
-            Button("No, just save it") { finish(watch: false) }
+        .confirmationDialog("Finish this workout?", isPresented: $finishing, titleVisibility: .visible) {
+            Button("Finish and save") { finish() }
             Button("Keep going", role: .cancel) {}
         } message: {
-            Text("Garmin and other watches send their recording after you stop them. Your sets are added to it when it reaches Apple Health.")
+            Text("If a watch recorded it too, the two merge when that recording arrives, even hours later.")
         }
         .alert("Not in Apple Health", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) {
             Button("OK") { if let id = noteFor { onFinished(id) } }
@@ -129,10 +128,10 @@ struct LiveWorkoutCard: View {
         withAnimation { gym.addToLive([e]) }
     }
 
-    private func finish(watch: Bool) {
+    private func finish() {
         guard let id = gym.live?.id else { return }
         Task {
-            note = await gym.finishLive(watch: watch, services: services)
+            note = await gym.finishLive(services: services)
             noteFor = id
             if note == nil { onFinished(id) }
         }
@@ -157,8 +156,10 @@ struct MergeWorkoutView: View {
                         .font(.subheadline).foregroundStyle(Midnight.secondary)
                     ForEach(options) { o in
                         Button {
-                            gym.merge(workout, with: o)
-                            Task { await services.refreshConsistency() }
+                            Task {
+                                await gym.merge(workout, with: o, services: services)
+                                await services.refreshConsistency()
+                            }
                             dismiss()
                         } label: { GymWorkoutCard(workout: o) }
                         .buttonStyle(.plain)

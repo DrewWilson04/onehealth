@@ -87,7 +87,6 @@ final class GymStore {
         var w = edited
         let old = workouts.first { $0.id == w.id }
         let recordChanged = old?.date != w.date || old?.durationMinutes != w.durationMinutes || old?.exercises != w.exercises
-        // A live workout or one waiting for a recording isn't in Apple Health yet.
         let ours = w.healthKitID != nil && w.recordedElsewhere != true && !w.isSample
         if ours, recordChanged, let newID = try? await WorkoutRecorder.writeToHealth(w, services: services) {
             for id in w.allHealthIDs { try? await services.writer.deleteWorkout(id: id) }
@@ -154,6 +153,7 @@ final class GymStore {
     func eraseAll() {
         logged = []
         fromHealth = []
+        recordings = []
         skipped = []
         hidden = []
         try? FileManager.default.removeItem(at: url)
@@ -162,14 +162,37 @@ final class GymStore {
 
     /// Pulls in recent workouts from the local copy of Apple Health.
     func refresh(services: AppServices) async {
-        let now = Date()
-        guard let samples = try? await services.store.samples(.workout, from: now.addingTimeInterval(-60 * 86_400), to: now) else { return }
-        let bundle = Bundle.main.bundleIdentifier ?? ""
-        fromHealth = WorkoutMerger.merge(samples, priority: services.settings.sourcePriority).compactMap { s in
-            GymWorkout(sample: s, name: WorkoutStyle.name(WorkoutInfo(s)?.activityType ?? "other"), ownBundle: bundle)
+        guard await load(services) else { return }
+        await settleSessions(services: services)
+    }
+
+    /// Other apps' and devices' recordings on their own. In `fromHealth` one can be
+    /// folded together with the copy this app saved.
+    @ObservationIgnored private var recordings: [GymWorkout] = []
+
+    /// Recordings a live workout could have been part of, with any details added here.
+    var matchable: [GymWorkout] {
+        recordings.filter { hidden.isDisjoint(with: $0.allHealthIDs) }.map { r in
+            logged.first { !Set($0.allHealthIDs).isDisjoint(with: r.allHealthIDs) && $0.recordedElsewhere == true } ?? r
         }
+    }
+
+    func isInHealth(_ id: String) -> Bool { fromHealth.contains { $0.allHealthIDs.contains(id) } }
+
+    @discardableResult
+    func load(_ services: AppServices) async -> Bool {
+        let now = Date()
+        guard let samples = try? await services.store.samples(.workout, from: now.addingTimeInterval(-60 * 86_400), to: now) else { return false }
+        let bundle = Bundle.main.bundleIdentifier ?? ""
+        func workouts(_ list: [Sample]) -> [GymWorkout] {
+            WorkoutMerger.merge(list, priority: services.settings.sourcePriority).compactMap { s in
+                GymWorkout(sample: s, name: WorkoutStyle.name(WorkoutInfo(s)?.activityType ?? "other"), ownBundle: bundle)
+            }
+        }
+        fromHealth = workouts(samples)
+        recordings = workouts(samples.filter { bundle.isEmpty || !$0.source.bundleId.hasPrefix(bundle) })
         rebuild()
-        settleSessions()
+        return true
     }
 
     private func save() {

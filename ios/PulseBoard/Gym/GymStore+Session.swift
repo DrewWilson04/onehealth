@@ -43,31 +43,36 @@ extension GymStore {
         await saveEdits(w, services: services)
     }
 
-    /// Ends the workout. With a watch, it waits here for the recording, so Apple
-    /// Health doesn't get the same workout twice. Returns a note if saving failed.
-    func finishLive(watch: Bool, services: AppServices) async -> String? {
-        guard var w = live else { return nil }
-        w.finish(at: Date(), awaitsRecording: watch)
-        if w.name == GymWorkout.liveName || w.name.isEmpty { w.name = WorkoutRecorder.name(w.exercises) }
-        w.activityType = WorkoutRecorder.activityType(w.exercises)
-        update(w)
-        var note: String?
-        if watch { await refresh(services: services) } else { note = await saveToHealth(w.id, services: services) }
+    /// Ends the workout and saves it right away. A watch's recording joins it
+    /// whenever it arrives. Returns a note if Apple Health refused it.
+    func finishLive(services: AppServices) async -> String? {
+        guard let w = live else { return nil }
+        close(w)
+        // The recording may be here already; then there's nothing to save.
+        await refresh(services: services)
+        let note = await saveToHealth(w.id, services: services)
         await services.refreshConsistency()
         return note
     }
 
-    /// Stops waiting for a recording and saves the workout to Apple Health.
-    func saveToHealth(_ id: UUID, services: AppServices) async -> String? {
-        guard var w = logged.first(where: { $0.id == id }), w.healthKitID == nil else { return nil }
-        w.awaitsRecording = nil
+    private func close(_ live: GymWorkout) {
+        var w = live
+        w.finish(at: Date())
+        if w.name == GymWorkout.liveName || w.name.isEmpty { w.name = WorkoutRecorder.name(w.exercises) }
+        w.activityType = WorkoutRecorder.activityType(w.exercises)
         update(w)
+    }
+
+    private func saveToHealth(_ id: UUID, services: AppServices) async -> String? {
+        guard let w = logged.first(where: { $0.id == id }), w.healthKitID == nil else { return nil }
         do {
             let saved = try await WorkoutRecorder.writeToHealth(w, services: services)
-            // Read it again: a rating or note may have been added meanwhile.
-            if var now = logged.first(where: { $0.id == id }) {
+            // Read it again: a rating may have been added, or the recording arrived.
+            if var now = logged.first(where: { $0.id == id }), now.healthKitID == nil {
                 now.healthKitID = saved
                 update(now)
+            } else {
+                try? await services.writer.deleteWorkout(id: saved)
             }
             await services.didWrite(WorkoutRecorder.writtenMetrics)
             await refresh(services: services)
@@ -79,22 +84,17 @@ extension GymStore {
         return nil
     }
 
-    /// Joins finished workouts with recordings that have arrived, and closes one
-    /// that was never finished. Runs after every read of Apple Health.
-    func settleSessions() {
-        if var w = live, Date().timeIntervalSince(w.lastSetAt ?? w.date) > 4 * 3600 {
-            if w.exercises.isEmpty {
-                discard(w)
-            } else {
-                w.finish(at: Date(), awaitsRecording: true)
-                if w.name == GymWorkout.liveName { w.name = WorkoutRecorder.name(w.exercises) }
-                w.activityType = WorkoutRecorder.activityType(w.exercises)
-                update(w)
-            }
+    /// Joins workouts logged live with recordings that have arrived since, and
+    /// closes one that was never finished. Runs after every read of Apple Health.
+    func settleSessions(services: AppServices) async {
+        var forgotten: UUID?
+        if let w = live, Date().timeIntervalSince(w.lastSetAt ?? w.date) > 4 * 3600 {
+            if w.exercises.isEmpty { discard(w) } else { close(w); forgotten = w.id }
         }
         for w in logged where w.awaitsRecording == true {
-            if let r = w.recording(in: workouts) { merge(w, with: r) }
+            if let r = w.recording(in: matchable) { await merge(w, with: r, services: services) }
         }
+        if let forgotten { _ = await saveToHealth(forgotten, services: services) }
     }
 
     // MARK: Merging
@@ -105,10 +105,18 @@ extension GymStore {
             .sorted { abs($0.date.timeIntervalSince(w.date)) < abs($1.date.timeIntervalSince(w.date)) }
     }
 
-    /// Joins two workouts. The result keeps the first one's id.
-    func merge(_ a: GymWorkout, with b: GymWorkout) {
+    /// Joins two workouts. The result keeps the first one's id. Joining a recording
+    /// removes the copy this app saved, so Apple Health doesn't count it twice.
+    func merge(_ a: GymWorkout, with b: GymWorkout, services: AppServices) async {
         guard a.canMerge(with: b) else { return }
-        replace([a.id, b.id], with: [a.merged(with: b)])
+        let joined = a.merged(with: b)
+        replace([a.id, b.id], with: [joined])
+        guard joined.recordedElsewhere == true else { return }
+        let ours = [a, b].filter { $0.recordedElsewhere != true }.compactMap(\.healthKitID)
+        guard !ours.isEmpty else { return }
+        for id in ours { try? await services.writer.deleteWorkout(id: id) }
+        await services.didWrite(WorkoutRecorder.writtenMetrics)
+        await load(services)
     }
 
     /// Puts back the workouts a merged one was made from.
@@ -118,6 +126,8 @@ extension GymStore {
             var p = $0
             // Otherwise it would be matched again straight away.
             p.awaitsRecording = nil
+            // Merging removed our copy from Apple Health.
+            if p.recordedElsewhere != true, let id = p.healthKitID, !isInHealth(id) { p.healthKitID = nil }
             return p
         })
     }

@@ -59,19 +59,18 @@ final class GymSessionTests: XCTestCase {
 
     func testFinishLeavesOutALongGap() {
         var w = log("bench 185x8", "185x8")
-        w.finish(at: at(14), awaitsRecording: true)
+        w.finish(at: at(14))
         XCTAssertEqual(w.durationMinutes, 14)
         XCTAssertFalse(w.isLive)
         XCTAssertEqual(w.awaitsRecording, true)
         var late = log("bench 185x8", "185x8")
-        late.finish(at: at(300), awaitsRecording: false)
+        late.finish(at: at(300))
         XCTAssertEqual(late.durationMinutes, 13)
-        XCTAssertNil(late.awaitsRecording)
     }
 
     func testFindsTheRecordingTheSetsWereDoneIn() {
         var w = log("bench 185x8", "185x8", "185x8")
-        w.finish(at: at(16), awaitsRecording: true)
+        w.finish(at: at(16))
         XCTAssertEqual(w.recording(in: [garmin(-300, 40, id: "earlier"), garmin(-8, 60)])?.healthKitID, "G")
         XCTAssertEqual(w.recording(in: [garmin(4, 9)])?.healthKitID, "G", "started late, stopped early")
         XCTAssertNil(w.recording(in: [garmin(60, 40)]))
@@ -85,7 +84,7 @@ final class GymSessionTests: XCTestCase {
         var w = log("bench 185x8", "185x8")
         w.name = "Chest day"
         w.rating = 8
-        w.finish(at: at(12), awaitsRecording: true)
+        w.finish(at: at(12))
         let g = garmin(-5, 55)
         for (m, id) in [(w.merged(with: g), w.id), (g.merged(with: w), g.id)] {
             XCTAssertEqual(m.id, id)
@@ -103,19 +102,35 @@ final class GymSessionTests: XCTestCase {
         }
     }
 
+    func testRecordingArrivingHoursLaterStillMatchesASavedWorkout() throws {
+        var w = log("bench 185x8", "185x8")
+        w.finish(at: at(12))
+        w.healthKitID = "MINE"
+        let late = try XCTUnwrap(w.recording(in: [garmin(-5, 55)]))
+        let m = w.merged(with: late)
+        XCTAssertEqual(m.healthKitID, "G")
+        XCTAssertEqual(rows(m), ["Bench press 2x8@185"])
+        XCTAssertNil(m.awaitsRecording)
+    }
+
     func testMergedIDsSurviveAnAppleHealthRefresh() {
         var w = log("bench 185x8")
-        w.finish(at: at(6), awaitsRecording: false)
+        w.finish(at: at(6))
         w.healthKitID = "MINE"
         var m = w.merged(with: garmin(30, 40))
         m.takeStats(from: garmin(30, 40))
         XCTAssertEqual(m.allHealthIDs, ["G", "MINE"])
+        // Until our copy is gone, Apple Health's version carries our sets and looks like ours.
+        var both = garmin(30, 40)
+        both.recordedElsewhere = false
+        m.takeStats(from: both)
+        XCTAssertEqual(m.recordedElsewhere, true)
     }
 
     func testMergingTwoHandLoggedWorkoutsAddsTheirTime() {
         var a = log("bench 185x8"), b = log("squat 225x5", start: 60)
-        a.finish(at: at(10), awaitsRecording: false)
-        b.finish(at: at(80), awaitsRecording: false)
+        a.finish(at: at(10))
+        b.finish(at: at(80))
         XCTAssertTrue(a.canMerge(with: b))
         let m = b.merged(with: a)
         XCTAssertEqual(m.date, t0)

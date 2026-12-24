@@ -68,7 +68,7 @@ public struct GymWorkout: Codable, Hashable, Sendable, Identifiable {
     public var inProgress: Bool?
     public var lastSetAt: Date?
     public var lastExerciseID: UUID?
-    /// Finished here, and to be joined with a watch's recording when it arrives.
+    /// Logged live here, so a watch's recording of it joins it whenever it arrives.
     public var awaitsRecording: Bool?
     /// The workouts this one was made from, so they can be separated again.
     public var mergedFrom: [GymWorkout]?
@@ -132,7 +132,8 @@ public struct GymWorkout: Codable, Hashable, Sendable, Identifiable {
         averageHeartRate = h.averageHeartRate ?? averageHeartRate
         activityType = activityType ?? h.activityType
         sourceName = h.sourceName ?? sourceName
-        recordedElsewhere = h.recordedElsewhere ?? recordedElsewhere
+        // Merged with a recording: stays that way even if Apple Health still has our copy.
+        if recordedElsewhere != true { recordedElsewhere = h.recordedElsewhere }
         durationMinutes = durationMinutes ?? h.durationMinutes
         // Keeps ids the user merged in, which Apple Health knows nothing about.
         var ids = (duplicateIDs ?? []).filter { $0 != healthKitID }

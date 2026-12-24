@@ -67,12 +67,12 @@ extension GymWorkout {
     }
 
     /// Ends a live workout. Finishing long after the last set doesn't count the gap.
-    public mutating func finish(at now: Date, awaitsRecording: Bool) {
+    public mutating func finish(at now: Date) {
         let last = lastSetAt ?? date
         let end = now.timeIntervalSince(last) > 20 * 60 ? last.addingTimeInterval(3 * 60) : now
         durationMinutes = max(1, end.timeIntervalSince(date) / 60)
         inProgress = nil
-        self.awaitsRecording = awaitsRecording ? true : nil
+        awaitsRecording = true
     }
 
     // MARK: Matching a recording

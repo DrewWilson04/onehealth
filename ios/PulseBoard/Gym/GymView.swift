@@ -173,9 +173,6 @@ struct GymWorkoutCard: View {
                 } else if workout.needsDetails {
                     Label("Add what you did", systemImage: "square.and.pencil").font(.caption.weight(.semibold)).foregroundStyle(Midnight.energy)
                 }
-                if workout.awaitsRecording == true {
-                    Label("Waiting for your watch's recording", systemImage: "applewatch").font(.caption.weight(.semibold)).foregroundStyle(Midnight.energy)
-                }
             }
         }
         .accessibilityElement(children: .combine)

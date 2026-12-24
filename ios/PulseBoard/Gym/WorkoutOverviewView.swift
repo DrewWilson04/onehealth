@@ -18,7 +18,6 @@ struct WorkoutOverviewView: View {
     @State private var notes = ""
     @State private var merging: GymWorkout?
     @State private var separating = false
-    @State private var saveNote: String?
 
     private var workout: GymWorkout? { gym.workouts.first { $0.id == workoutID } }
     private var imperial: Bool { UnitPrefs(settings.preferences).imperial }
@@ -28,7 +27,6 @@ struct WorkoutOverviewView: View {
             if let w = workout {
                 VStack(alignment: .leading, spacing: 28) {
                     header(w)
-                    if w.awaitsRecording == true { waiting(w) }
                     muscles(w)
                     stats(w)
                     if route.count > 1 { map }
@@ -64,9 +62,6 @@ struct WorkoutOverviewView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Both go back to how they were before merging. Changes made since then are lost.") }
-        .alert("Not in Apple Health", isPresented: Binding(get: { saveNote != nil }, set: { if !$0 { saveNote = nil } })) {
-            Button("OK") {}
-        } message: { Text(saveNote ?? "") }
         .task {
             notes = workout?.notes ?? ""
             await loadRoute()
@@ -92,24 +87,12 @@ struct WorkoutOverviewView: View {
 
     // MARK: Merging
 
-    private func waiting(_ w: GymWorkout) -> some View {
-        MidnightCard(radius: 18, padding: 14) {
-            VStack(alignment: .leading, spacing: 10) {
-                Label("Waiting for your watch's recording", systemImage: "applewatch").font(.headline).foregroundStyle(Midnight.text)
-                Text("Stop the workout on your watch and let it sync. They merge once it reaches Apple Health.")
-                    .font(.subheadline).foregroundStyle(Midnight.secondary)
-                Button("Save without it") {
-                    saveNotes()
-                    Task { saveNote = await gym.saveToHealth(w.id, services: services) }
-                }
-                .buttonStyle(PillButtonStyle())
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
     private func together(_ w: GymWorkout) -> some View {
         VStack(spacing: 4) {
+            if w.awaitsRecording == true, w.date > Date().addingTimeInterval(-86_400) {
+                Text("Recorded on a watch too? It merges when the recording reaches Apple Health.")
+                    .font(.footnote.weight(.regular)).foregroundStyle(Midnight.secondary).multilineTextAlignment(.center)
+            }
             Button("Merge with another workout") { saveNotes(); merging = workout }
                 .frame(maxWidth: .infinity, minHeight: 44)
             if w.mergedFrom != nil {
