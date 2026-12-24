@@ -201,7 +201,28 @@ final class AppServices {
                                        workoutDays: Set((values[.workout] ?? [:]).keys).union(gymDays),
                                        stepGoal: stepGoal, exerciseGoal: exerciseGoal, today: today)
         if info != consistency { consistency = info }
+        await updateSummaries(today: today, values: values, gymDays: Set(gymDays), streak: info.current)
         await friends.syncMyStreak(info.current)
+    }
+
+    /// Gives the evening notification its numbers: today, and Sunday to today.
+    private func updateSummaries(today: DayKey, values: [MetricID: [DayKey: Double]], gymDays: Set<DayKey>, streak: Int) async {
+        let start = NotificationPlan.weekStart(today)
+        let steps = values[.steps] ?? [:], exercise = values[.exerciseTime] ?? [:]
+        let workouts = Set((values[.workout] ?? [:]).keys).union(gymDays)
+        let sleepRows = (try? await store.aggregates(.sleep, period: .day, from: start, to: today)) ?? []
+        let sleep = Dictionary(sleepRows.filter { !$0.isEstimated }.compactMap { r in r.value(for: .durationMinutes).map { (r.day, $0) } },
+                               uniquingKeysWith: { a, _ in a })
+        func numbers(_ days: [DayKey]) -> SummaryNumbers {
+            func total(_ v: [DayKey: Double]) -> Double? { let x = days.compactMap { v[$0] }; return x.isEmpty ? nil : x.reduce(0, +) }
+            let nights = days.compactMap { sleep[$0] }.filter { $0 > 0 }
+            return SummaryNumbers(steps: total(steps), exerciseMinutes: total(exercise),
+                                  sleepMinutes: nights.isEmpty ? nil : nights.reduce(0, +) / Double(nights.count),
+                                  workoutDays: days.filter(workouts.contains).count,
+                                  goalDays: days.filter { (steps[$0] ?? 0) >= stepGoal || (exercise[$0] ?? 0) >= exerciseGoal || workouts.contains($0) }.count,
+                                  streak: streak)
+        }
+        await Notifier.shared.update(name: friends.displayName, day: numbers([today]), week: numbers(DayKey.range(start, through: today)))
     }
 
     /// Best-ranked active friend competition (for widgets and the watch).
@@ -313,6 +334,7 @@ final class AppServices {
         await insights.invalidate()
         try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("exports", isDirectory: true))
         WidgetSnapshotWriter.clear(day: DayKey.today(calendar))
+        Notifier.shared.reset()
         friends.displayName = ""
         friends.sharesStreak = false
         todayScores = [:]

@@ -23,6 +23,7 @@ struct AccountView: View {
                 AccentPicker()
                 yourBody
                 AccountGroup("Today and goals") {
+                    AccountRow("Notifications", "bell.fill", Midnight.energy, value: Notifier.shared.level.title) { NotificationSettingsView() }
                     AccountRow("At a glance tiles", "square.grid.2x2.fill", Midnight.steps, value: "\(profile.tiles.count) shown") { TilesSettingsView() }
                     AccountRow("Goals", "target", Midnight.accent) { GoalsView() }
                     AccountRow("Calorie, macro and water goals", "fork.knife", Midnight.improving) { NutritionGoalsView() }

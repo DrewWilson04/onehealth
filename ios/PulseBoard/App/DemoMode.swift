@@ -134,6 +134,7 @@ struct DemoScreen: ViewModifier {
         case "collapsed":
             NavigationStack { ChallengesView() }
         case "addfriend": AddFriendView()
+        case "notifications": NavigationStack { NotificationSettingsView() }
         case "friends": NavigationStack { FriendsListView() }
         case "red", "blue":
             NavigationStack { AccountView() }.onAppear { AccentStore.shared.choice = AccentChoice(rawValue: name ?? "") ?? .yellow }
