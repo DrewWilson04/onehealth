@@ -22,6 +22,10 @@ This policy explains what {{APP}} does with your information. {{APP}} is made by
 
 All of this is processed on your device, except food lookups, described below. Text you type into the log is read on your device. Written insights, where available, are produced on your device by Apple Intelligence.
 
+## Notifications
+
+Notifications are off until you choose them. Your iPhone creates them itself, so nothing is sent to us or anyone else. The evening summary can include steps, exercise minutes, workouts and sleep, which may show on your lock screen or a paired watch. iPhone Settings, then Notifications, controls when previews show.
+
 ## What is stored in your iCloud
 
 - **Settings.** Goals, units, saved meals, preferred sources and similar choices sync between your devices through your private iCloud storage. We can't see it. You can turn off syncing for goals and saved meals in Account, then iCloud sync.
