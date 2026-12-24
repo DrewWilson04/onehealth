@@ -87,10 +87,14 @@ final class GymStore {
         var w = edited
         let old = workouts.first { $0.id == w.id }
         let recordChanged = old?.date != w.date || old?.durationMinutes != w.durationMinutes || old?.exercises != w.exercises
+        // A live workout or one waiting for a recording isn't in Apple Health yet.
         let ours = w.healthKitID != nil && w.recordedElsewhere != true && !w.isSample
         if ours, recordChanged, let newID = try? await WorkoutRecorder.writeToHealth(w, services: services) {
             for id in w.allHealthIDs { try? await services.writer.deleteWorkout(id: id) }
             w.healthKitID = newID
+            // The originals it was merged from are no longer in Apple Health.
+            w.duplicateIDs = nil
+            w.mergedFrom = nil
             update(w)
             await services.didWrite(WorkoutRecorder.writtenMetrics)
         } else {
@@ -98,6 +102,16 @@ final class GymStore {
         }
         await refresh(services: services)
     }
+
+    /// Swaps workouts for others in one step, for merging and separating.
+    func replace(_ ids: Set<UUID>, with new: [GymWorkout]) {
+        logged.removeAll { ids.contains($0.id) }
+        logged += new
+        save()
+    }
+
+    /// Drops a workout that was started but never used.
+    func discard(_ w: GymWorkout) { replace([w.id], with: []) }
 
     /// Removes a workout here, and from Apple Health if this app saved it there.
     /// Returns a note for the user if Apple Health kept its copy unexpectedly.
@@ -155,6 +169,7 @@ final class GymStore {
             GymWorkout(sample: s, name: WorkoutStyle.name(WorkoutInfo(s)?.activityType ?? "other"), ownBundle: bundle)
         }
         rebuild()
+        settleSessions()
     }
 
     private func save() {
@@ -171,9 +186,12 @@ final class GymStore {
 
     private func rebuild() {
         let known = hidden.union(logged.flatMap(\.allHealthIDs))
-        let mine = logged.map { w -> GymWorkout in
+        // One with no sets yet isn't a workout, and mustn't count for a streak.
+        let mine = logged.filter { !($0.isLive && $0.exercises.isEmpty) }.map { w -> GymWorkout in
             let ids = Set(w.allHealthIDs)
-            guard !ids.isEmpty, let h = fromHealth.first(where: { !ids.isDisjoint(with: $0.allHealthIDs) }) else { return w }
+            // A merged workout has several ids; its main one is the recording.
+            let main = w.healthKitID.flatMap { id in fromHealth.first { $0.allHealthIDs.contains(id) } }
+            guard !ids.isEmpty, let h = main ?? fromHealth.first(where: { !ids.isDisjoint(with: $0.allHealthIDs) }) else { return w }
             var full = w
             full.takeStats(from: h)
             return full

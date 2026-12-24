@@ -19,18 +19,13 @@ struct WorkoutEditView: View {
     init(workout: GymWorkout) {
         original = workout
         _draft = State(initialValue: workout)
-        _exercises = State(initialValue: workout.exercises.filter { !Self.isPlaceholder($0, workout) })
+        _exercises = State(initialValue: workout.exercises.filter { !workout.isPlaceholder($0) })
         _minutes = State(initialValue: workout.durationMinutes.map { $0.rounded() })
         _notes = State(initialValue: workout.notes ?? "")
     }
 
     private var units: UnitPrefs { UnitPrefs(settings.preferences) }
     private var elsewhere: Bool { original.recordedElsewhere == true }
-
-    /// "Strength Training, 52 min" stands in for a workout with no exercises yet.
-    private static func isPlaceholder(_ e: GymExercise, _ w: GymWorkout) -> Bool {
-        w.recordedElsewhere == true && e.isCardio && e.muscles.isEmpty && e.distanceMeters == nil
-    }
 
     var body: some View {
         NavigationStack {
@@ -39,7 +34,7 @@ struct WorkoutEditView: View {
                     TextField("Name", text: $draft.name)
                     if !elsewhere {
                         DatePicker("Started", selection: $draft.date, in: ...Date())
-                        LabeledContent("Minutes") { NumberField("Minutes", value: $minutes) }
+                        if !original.isLive { LabeledContent("Minutes") { NumberField("Minutes", value: $minutes) } }
                     }
                 } footer: {
                     if elsewhere { Text("The time and length come from \(original.sourceName ?? "Apple Health").") }
@@ -101,12 +96,9 @@ struct WorkoutEditView: View {
         }
         var w = draft
         w.name = w.name.trimmingCharacters(in: .whitespaces)
-        w.exercises = exercises.isEmpty ? original.exercises.filter { Self.isPlaceholder($0, original) } : exercises
-        // "Strength Training" becomes "Chest day" once we know what it was.
-        if w.name.isEmpty || (w.name == original.name && w.name == WorkoutStyle.name(original.activityType ?? "") && original.strength.isEmpty && !w.strength.isEmpty) {
-            w.name = WorkoutRecorder.name(w.exercises)
-        }
-        if !elsewhere {
+        w.exercises = exercises.isEmpty ? original.exercises.filter { original.isPlaceholder($0) } : exercises
+        w.name = WorkoutRecorder.betterName(for: w, was: original)
+        if !elsewhere, !original.isLive {
             w.durationMinutes = minutes ?? WorkoutRecorder.estimatedMinutes(w.exercises)
             w.activityType = WorkoutRecorder.activityType(w.exercises)
         }

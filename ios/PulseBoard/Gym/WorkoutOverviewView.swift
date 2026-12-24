@@ -16,6 +16,9 @@ struct WorkoutOverviewView: View {
     @State private var deleting: GymWorkout?
     @State private var route: [CLLocationCoordinate2D] = []
     @State private var notes = ""
+    @State private var merging: GymWorkout?
+    @State private var separating = false
+    @State private var saveNote: String?
 
     private var workout: GymWorkout? { gym.workouts.first { $0.id == workoutID } }
     private var imperial: Bool { UnitPrefs(settings.preferences).imperial }
@@ -25,11 +28,13 @@ struct WorkoutOverviewView: View {
             if let w = workout {
                 VStack(alignment: .leading, spacing: 28) {
                     header(w)
+                    if w.awaitsRecording == true { waiting(w) }
                     muscles(w)
                     stats(w)
                     if route.count > 1 { map }
                     feel(w)
                     exercises(w)
+                    if !w.isSample { together(w) }
                     Button("Delete workout", role: .destructive) { deleting = w }
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Midnight.heart)
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -49,6 +54,19 @@ struct WorkoutOverviewView: View {
         }
         .sheet(item: $editing, onDismiss: { notes = workout?.notes ?? "" }) { WorkoutEditView(workout: $0) }
         .confirmDelete($deleting) { dismiss() }
+        .sheet(item: $merging, onDismiss: { notes = workout?.notes ?? "" }) { MergeWorkoutView(workout: $0) }
+        .alert("Separate these workouts?", isPresented: $separating) {
+            Button("Separate") {
+                guard let w = workout else { return }
+                gym.separate(w)
+                notes = workout?.notes ?? ""
+                Task { await services.refreshConsistency() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Both go back to how they were before merging. Changes made since then are lost.") }
+        .alert("Not in Apple Health", isPresented: Binding(get: { saveNote != nil }, set: { if !$0 { saveNote = nil } })) {
+            Button("OK") {}
+        } message: { Text(saveNote ?? "") }
         .task {
             notes = workout?.notes ?? ""
             await loadRoute()
@@ -70,6 +88,36 @@ struct WorkoutOverviewView: View {
                 Label("Recorded by \(s)", systemImage: "applewatch").font(.footnote).foregroundStyle(Midnight.secondary)
             }
         }
+    }
+
+    // MARK: Merging
+
+    private func waiting(_ w: GymWorkout) -> some View {
+        MidnightCard(radius: 18, padding: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Waiting for your watch's recording", systemImage: "applewatch").font(.headline).foregroundStyle(Midnight.text)
+                Text("Stop the workout on your watch and let it sync. They merge once it reaches Apple Health.")
+                    .font(.subheadline).foregroundStyle(Midnight.secondary)
+                Button("Save without it") {
+                    saveNotes()
+                    Task { saveNote = await gym.saveToHealth(w.id, services: services) }
+                }
+                .buttonStyle(PillButtonStyle())
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func together(_ w: GymWorkout) -> some View {
+        VStack(spacing: 4) {
+            Button("Merge with another workout") { saveNotes(); merging = workout }
+                .frame(maxWidth: .infinity, minHeight: 44)
+            if w.mergedFrom != nil {
+                Button("Separate merged workouts") { saveNotes(); separating = true }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+        .font(.subheadline.weight(.semibold))
     }
 
     // MARK: Muscles

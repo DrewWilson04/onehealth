@@ -25,6 +25,7 @@ struct GymView: View {
                     Button { logging = LogRequest() } label: { Label("Log workout", systemImage: "plus") }
                         .buttonStyle(PillButtonStyle(filled: true))
                 }
+                LiveWorkoutCard(onEdit: { editing = $0 }, onDiscard: { deleting = $0 }, onFinished: { viewing = $0 })
                 if gym.hasSamples { sampleBanner }
                 map
                 groups
@@ -34,6 +35,7 @@ struct GymView: View {
             .frame(maxWidth: 700)
             .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
         .midnightScreen()
         .loadWhenActive("\(status.dataRevision)") { await gym.refresh(services: services) }
         .sheet(item: $selected, onDismiss: { logging = nextLog; nextLog = nil }) { g in
@@ -110,12 +112,12 @@ struct GymView: View {
 
     private var recent: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Recent workouts", subtitle: gym.workouts.isEmpty ? nil : "Swipe right to edit or delete, left for the overview.") {
-                if gym.workouts.count > 5 {
+            SectionHeader(title: "Recent workouts", subtitle: gym.finished.isEmpty ? nil : "Swipe right to edit or delete, left for the overview.") {
+                if gym.finished.count > 5 {
                     NavigationLink("See all") { GymHistoryView() }.font(.subheadline.weight(.semibold))
                 }
             }
-            if gym.workouts.isEmpty {
+            if gym.finished.isEmpty {
                 MidnightCard {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("No workouts yet").font(.headline).foregroundStyle(Midnight.text)
@@ -126,7 +128,7 @@ struct GymView: View {
                     }
                 }
             }
-            ForEach(gym.workouts.prefix(5)) { w in
+            ForEach(gym.finished.prefix(5)) { w in
                 SwipeWorkoutRow(workout: w, openRow: $openRow) { viewing = w.id } onEdit: { editing = w } onDelete: { deleting = w }
             }
         }
@@ -171,6 +173,9 @@ struct GymWorkoutCard: View {
                 } else if workout.needsDetails {
                     Label("Add what you did", systemImage: "square.and.pencil").font(.caption.weight(.semibold)).foregroundStyle(Midnight.energy)
                 }
+                if workout.awaitsRecording == true {
+                    Label("Waiting for your watch's recording", systemImage: "applewatch").font(.caption.weight(.semibold)).foregroundStyle(Midnight.energy)
+                }
             }
         }
         .accessibilityElement(children: .combine)
@@ -185,7 +190,7 @@ struct GymHistoryView: View {
 
     var body: some View {
         List {
-            ForEach(gym.workouts) { w in
+            ForEach(gym.finished) { w in
                 Button { viewing = w.id } label: { GymWorkoutCard(workout: w) }
                     .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))

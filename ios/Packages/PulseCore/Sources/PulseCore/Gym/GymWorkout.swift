@@ -64,6 +64,15 @@ public struct GymWorkout: Codable, Hashable, Sendable, Identifiable {
     /// True when another app or device recorded it.
     public var recordedElsewhere: Bool?
 
+    /// Sets are still being added. See `GymWorkout+Session`.
+    public var inProgress: Bool?
+    public var lastSetAt: Date?
+    public var lastExerciseID: UUID?
+    /// Finished here, and to be joined with a watch's recording when it arrives.
+    public var awaitsRecording: Bool?
+    /// The workouts this one was made from, so they can be separated again.
+    public var mergedFrom: [GymWorkout]?
+
     public init(id: UUID = UUID(), date: Date, name: String, durationMinutes: Double? = nil, exercises: [GymExercise],
                 healthKitID: String? = nil, isSample: Bool = false, rating: Int? = nil, notes: String? = nil,
                 activityType: String? = nil) {
@@ -125,7 +134,9 @@ public struct GymWorkout: Codable, Hashable, Sendable, Identifiable {
         sourceName = h.sourceName ?? sourceName
         recordedElsewhere = h.recordedElsewhere ?? recordedElsewhere
         durationMinutes = durationMinutes ?? h.durationMinutes
-        let ids = h.allHealthIDs.filter { $0 != healthKitID }
+        // Keeps ids the user merged in, which Apple Health knows nothing about.
+        var ids = (duplicateIDs ?? []).filter { $0 != healthKitID }
+        for id in h.allHealthIDs where id != healthKitID && !ids.contains(id) { ids.append(id) }
         duplicateIDs = ids.isEmpty ? nil : ids
     }
 

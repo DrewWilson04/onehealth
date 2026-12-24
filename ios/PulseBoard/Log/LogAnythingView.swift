@@ -20,7 +20,13 @@ struct LogAnythingView: View {
     @State private var notes = ""
     /// Parts already saved, so trying again after an error doesn't log them twice.
     @State private var done: Set<MetricID> = []
+    /// Nil until the user picks, so it follows whether a workout is in progress.
+    @State private var chosen: Destination?
+    @State private var gym = GymStore.shared
     @FocusState private var focused: Bool
+
+    /// Where typed sets go.
+    private enum Destination: Hashable { case live, recent, finished }
 
     private enum Other: Identifiable {
         case food(String), scan, forms
@@ -34,7 +40,16 @@ struct LogAnythingView: View {
     }
 
     private var units: UnitPrefs { UnitPrefs(settings.preferences) }
-    private var parsed: QuickLog { QuickLogParser.parse(text, imperial: units.imperial) }
+    private var parsed: QuickLog { QuickLogParser.parse(text, imperial: units.imperial, continuing: target?.lastExercise) }
+    private var destination: Destination { chosen ?? (gym.live == nil ? .finished : .live) }
+    /// The existing workout the sets join, if any.
+    private var target: GymWorkout? {
+        switch destination {
+        case .live: return gym.live
+        case .recent: return gym.justFinished
+        case .finished: return nil
+        }
+    }
 
     private var examples: [String] {
         let w = units.imperial
@@ -144,21 +159,33 @@ struct LogAnythingView: View {
                             line(e.name, GymFormat.detailWithWeight(e, imperial: units.imperial), spoken: GymFormat.spoken(e, imperial: units.imperial))
                             Text(e.muscles.isEmpty ? "Not matched to a muscle" : e.muscles.map(\.shortName).joined(separator: " · "))
                                 .font(.caption).foregroundStyle(e.muscles.isEmpty ? Midnight.tertiary : Midnight.accent)
+                            if let target {
+                                Text(target.movementIndex(for: e) == nil ? "New in this workout" : "Joins your \(e.name) sets")
+                                    .font(.caption).foregroundStyle(Midnight.secondary)
+                            }
                         }
                     }
                     if let ml = log.waterML { line("Water", AttributedString(Fmt.value(ml, metric: MetricRegistry.type(.water)!))) }
                     if let kg = log.bodyWeightKg { line("Weight", AttributedString(Fmt.value(kg, metric: MetricRegistry.type(.bodyMass)!))) }
-                    Divider().overlay(Midnight.divider)
-                    DatePicker("When", selection: $date, in: ...Date()).font(.subheadline)
+                    if !log.exercises.isEmpty {
+                        Divider().overlay(Midnight.divider)
+                        destinationPicker
+                    }
+                    // Sets joining a workout take their time from it.
+                    if log.exercises.isEmpty || destination == .finished || log.waterML != nil || log.bodyWeightKg != nil {
+                        Divider().overlay(Midnight.divider)
+                        DatePicker("When", selection: $date, in: ...Date()).font(.subheadline)
+                    }
                 }
                 .padding(16)
                 .background(Midnight.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                if !log.exercises.isEmpty {
+                if !log.exercises.isEmpty, destination == .finished {
                     WorkoutFeelFields(rating: $rating, notes: $notes)
                         .padding(16)
                         .background(Midnight.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
-                Text("Saves to Apple Health when allowed.").font(.footnote).foregroundStyle(Midnight.tertiary)
+                Text(destination == .live && !log.exercises.isEmpty ? "The workout goes to Apple Health when you finish it in the Gym tab."
+                     : "Saves to Apple Health when allowed.").font(.footnote).foregroundStyle(Midnight.tertiary)
             }
             ForEach(log.unrecognized, id: \.self) { s in
                 VStack(alignment: .leading, spacing: 10) {
@@ -173,6 +200,19 @@ struct LogAnythingView: View {
                 .padding(16)
                 .background(Midnight.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
+        }
+    }
+
+    private var destinationPicker: some View {
+        HStack {
+            Text("Add to").font(.subheadline)
+            Spacer()
+            Picker("Add to", selection: Binding(get: { destination }, set: { chosen = $0 })) {
+                Text(gym.live == nil ? "Start a workout" : "Current workout").tag(Destination.live)
+                if let w = gym.justFinished { Text(w.name).tag(Destination.recent) }
+                Text("New finished workout").tag(Destination.finished)
+            }
+            .labelsHidden()
         }
     }
 
@@ -197,6 +237,8 @@ struct LogAnythingView: View {
 
     private func save(_ log: QuickLog) {
         saving = true
+        let place = destination
+        let recentID = gym.justFinished?.id
         Task {
             defer { saving = false }
             do {
@@ -209,7 +251,12 @@ struct LogAnythingView: View {
                     done.insert(.bodyMass)
                 }
                 if !log.exercises.isEmpty, !done.contains(.workout) {
-                    try await saveWorkout(log.exercises)
+                    switch place {
+                    case .live: gym.addToLive(log.exercises)
+                    case .recent:
+                        if let recentID { await gym.add(log.exercises, to: recentID, services: services) } else { try await saveWorkout(log.exercises) }
+                    case .finished: try await saveWorkout(log.exercises)
+                    }
                     done.insert(.workout)
                 }
                 dismiss()

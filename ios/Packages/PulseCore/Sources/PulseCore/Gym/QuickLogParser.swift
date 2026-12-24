@@ -15,7 +15,9 @@ public struct QuickLog: Sendable, Hashable {
 
 public enum QuickLogParser {
     /// `imperial`: how to read a bare number like "at 185".
-    public static func parse(_ text: String, imperial: Bool) -> QuickLog {
+    /// `continuing`: the last thing done in a workout being added to, so "185x8"
+    /// or "same again" needs no name.
+    public static func parse(_ text: String, imperial: Bool, continuing: GymExercise? = nil) -> QuickLog {
         var out = QuickLog()
         for seg in segments(text) where !WorkoutTextParser.isNoise(seg) {
             let found = WorkoutTextParser.exercises(seg, imperial: imperial)
@@ -31,11 +33,29 @@ public enum QuickLogParser {
             } else if let last = out.exercises.last, let more = WorkoutTextParser.continuation(seg, of: last, imperial: imperial) {
                 out.exercises.removeLast()
                 out.exercises += more
+            } else if out.exercises.isEmpty, let before = continuing, let more = carryOn(seg, from: before, imperial: imperial) {
+                out.exercises += more
             } else {
                 out.unrecognized.append(seg)
             }
         }
         return out
+    }
+
+    private static func carryOn(_ seg: String, from last: GymExercise, imperial: Bool) -> [GymExercise]? {
+        if match(#"^(?:the )?(?:same(?: again| thing| set)?|again|repeat|(?:another|one more)(?: set| one)?)$"#, seg) != nil {
+            var e = last
+            e.id = UUID()
+            e.sets = 1
+            return [e]
+        }
+        guard let all = WorkoutTextParser.continuation(seg, of: last, imperial: imperial), all.count > 1 else { return nil }
+        // "8 reps" after a set at 185 means 185 again.
+        return all.dropFirst().map { e in
+            var e = e
+            e.weightKg = e.weightKg ?? last.weightKg
+            return e
+        }
     }
 
     // MARK: Splitting

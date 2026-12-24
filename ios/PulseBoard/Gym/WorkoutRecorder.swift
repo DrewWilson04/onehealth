@@ -33,6 +33,13 @@ enum WorkoutRecorder {
         return CardioLibrary.named(first.name)?.activityType ?? "other"
     }
 
+    /// "Strength Training" becomes "Chest day" once we know what it was. A name
+    /// the user chose stays.
+    static func betterName(for w: GymWorkout, was old: GymWorkout) -> String {
+        let generic = w.name == old.name && w.name == WorkoutStyle.name(old.activityType ?? "") && old.strength.isEmpty && !w.strength.isEmpty
+        return w.name.isEmpty || generic ? name(w.exercises) : w.name
+    }
+
     /// "Chest day", "Upper body", "Run"…
     static func name(_ exercises: [GymExercise]) -> String {
         let strength = exercises.filter { !$0.isCardio }
