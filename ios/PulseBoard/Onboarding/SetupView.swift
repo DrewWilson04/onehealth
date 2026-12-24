@@ -322,8 +322,8 @@ struct SetupView: View {
 
     private var friends: some View {
         Group {
-            title("Compete with friends", "Start a competition from the Challenges tab and send an invite link.")
-            point("person.2.fill", Midnight.strain, "What they see", "Your name and one daily total for that competition, such as steps. Nothing else from Apple Health.")
+            title("Compete with friends", "Add friends from the Challenges tab, then invite them to a competition.")
+            point("person.2.fill", Midnight.strain, "What they see", "In a competition: your name and one daily total, such as steps. Nothing else from Apple Health.")
             ShareStreakToggle().padding(16).background(Midnight.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             Text("This is shared through Apple's iCloud. You can turn it off or leave a competition at any time in Account.")
                 .font(.footnote).foregroundStyle(Midnight.tertiary)

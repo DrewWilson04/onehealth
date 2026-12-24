@@ -26,6 +26,8 @@ final class AppServices {
     let phraser = InsightPhraser()
     let ai = AIAvailability()
     let friends: FriendsService
+    /// Finding and adding friends.
+    let people: FriendDirectory
     let challengeData: ChallengeDataSource
     let calendar: Calendar
     /// Today's scores (observed by the dashboard).
@@ -61,6 +63,7 @@ final class AppServices {
         challengeData = ChallengeDataSource(provider: provider, store: store, calendar: calendar)
         // Friend competitions via CloudKit sharing (see FriendsService).
         friends = FriendsService(containerID: PulseKitConfig.iCloudContainer)
+        people = FriendDirectory(containerID: PulseKitConfig.iCloudContainer, friends: friends)
 
         let settings = self.settings
         let ingestion = self.ingestion
@@ -103,6 +106,8 @@ final class AppServices {
         // Apple Intelligence can be turned on (or finish downloading) at any time.
         ai.refresh()
         guard hasCompletedOnboarding else { return }
+        // Requests and invitations show as a badge on Challenges.
+        if FriendDirectory.wasOn { Task { await refreshFriends() } }
         Task {
             await ingestion.configure(preferredSources: settings.preferredSources, priority: settings.sourcePriority)
             await ingestion.startBackfill()   // resumes if incomplete; no-op otherwise
@@ -156,6 +161,12 @@ final class AppServices {
         await refreshConsistency()
         await syncFriendScores()
         await WidgetSnapshotWriter.write(services: self, scores: widgetScores, challenge: topChallengeStanding())
+    }
+
+    /// Competitions, then friends, which depend on the account check.
+    func refreshFriends() async {
+        await friends.refresh()
+        await people.refresh()
     }
 
     /// Uploads this device's daily values for active friend competitions
@@ -292,6 +303,7 @@ final class AppServices {
         pendingMetrics = []
         var problem: String?
         do { try await friends.leaveAll() } catch { problem = error.localizedDescription }
+        do { try await people.deleteAll() } catch { problem = problem ?? error.localizedDescription }
         await ingestion.cancelBackfill()
         await ingestion.stopObservers()
         observersStarted = false

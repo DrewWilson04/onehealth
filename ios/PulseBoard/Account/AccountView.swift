@@ -20,6 +20,7 @@ struct AccountView: View {
                 ScreenTitle("Account")
                 header
                 startScreen
+                AccentPicker()
                 yourBody
                 AccountGroup("Today and goals") {
                     AccountRow("At a glance tiles", "square.grid.2x2.fill", Midnight.steps, value: "\(profile.tiles.count) shown") { TilesSettingsView() }
@@ -263,6 +264,7 @@ struct PrivacyControlsView: View {
             Section {
                 Label("Your health data stays on your devices. We have no servers and can't see it.", systemImage: "lock.fill")
                 Label("People in your competitions see your name and one daily total for that competition.", systemImage: "person.2.fill")
+                Label("If you turn on friends, your name, username and who you've added are in the app's shared iCloud area, so people can find you.", systemImage: "person.badge.plus")
                 Label("When you look up a food, its name or barcode goes to USDA or Open Food Facts. Nothing about you is added.", systemImage: "fork.knife")
                 ShareStreakToggle()
             } header: { Text("What's shared") }
@@ -281,7 +283,7 @@ struct PrivacyControlsView: View {
             Section {
                 Button(deleting ? "Deleting…" : "Delete my data", role: .destructive) { confirmDelete = true }.disabled(deleting)
             } footer: {
-                Text("Leaves your competitions, removes what you shared, and deletes everything \(PulseKitConfig.appName) stored on this device and in your iCloud. Entries saved to Apple Health stay there; you can delete those in the Health app.")
+                Text("Leaves your competitions, removes your friends, username and what you shared, and deletes everything \(PulseKitConfig.appName) stored on this device and in your iCloud. Entries saved to Apple Health stay there; you can delete those in the Health app.")
             }
         }
         .navigationTitle("Privacy controls")

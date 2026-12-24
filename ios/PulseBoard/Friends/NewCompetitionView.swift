@@ -130,11 +130,17 @@ struct NewCompetitionView: View {
 /// Share sheet for the invite link.
 struct InviteView: View {
     let comp: FriendCompetition
+
     var body: some View {
+        ScrollView { content }
+    }
+
+    private var content: some View {
         VStack(spacing: 18) {
             Image(systemName: "person.2.wave.2.fill").font(.system(size: 52)).foregroundStyle(Theme.orange)
             Text(comp.challenge.title).font(.title2.bold()).multilineTextAlignment(.center)
             Text(FriendLeaderboard.ruleDescription(comp.challenge)).foregroundStyle(.secondary)
+            if comp.shareURL != nil { InviteFriendsRows(comp: comp) }
             if let url = comp.shareURL {
                 ShareLink(item: url, subject: Text(comp.challenge.title),
                           message: Text("Join my \(PulseKitConfig.appName) competition: \(FriendLeaderboard.ruleDescription(comp.challenge))")) {

@@ -31,6 +31,7 @@ You own your data. Our Privacy Policy explains how it's handled. The app depends
 - Use a name that isn't offensive, misleading or someone else's. Don't harass people or share their information without permission.
 - Don't fake activity, interfere with the app, or try to get at other people's data.
 - Anyone with an invite link can join, and the person who starts a competition is responsible for who they invite. You can leave, hide a person's name, or report a name to us at any time.
+- Usernames are first come, first served. We may remove one that is offensive or pretends to be someone else.
 - We have no central server, so we can't see or edit competitions. If you report a problem, we'll help you remove yourself from it and may block misuse in later versions.
 
 ## License

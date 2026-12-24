@@ -16,7 +16,7 @@ struct CompetitionDetailView: View {
             if let comp { detail(comp) } else { ContentUnavailableView("Competition ended", systemImage: "trophy") }
         }
         .refreshable {
-            await services.friends.refresh()
+            await services.refreshFriends()
             await services.syncFriendScores(force: true)
         }
     }
@@ -52,11 +52,15 @@ struct CompetitionDetailView: View {
                 Text("Scores update when each person's phone syncs. Entries typed in by hand don't count. Touch and hold a person to hide or report their name.")
             }
 
+            if comp.shareURL != nil, winners.isEmpty, !services.people.book.friends.isEmpty {
+                Section("Your friends") { InviteFriendsRows(comp: comp) }
+            }
+
             if let url = comp.shareURL {
                 Section {
                     ShareLink(item: url, subject: Text(c.title),
                               message: Text("Join my \(PulseKitConfig.appName) competition: \(FriendLeaderboard.ruleDescription(c))")) {
-                        Label("Invite friends", systemImage: "person.badge.plus")
+                        Label("Send an invite link", systemImage: "square.and.arrow.up")
                     }
                 }
             }
@@ -120,16 +124,6 @@ private struct NameActions: View {
         Button(hidden ? "Show name" : "Hide name", systemImage: hidden ? "eye" : "eye.slash") {
             if hidden { Profile.shared.hiddenPeople.remove(standing.participantID) } else { Profile.shared.hiddenPeople.insert(standing.participantID) }
         }
-        if let url = reportURL { Link(destination: url) { Label("Report name", systemImage: "flag") } }
-    }
-
-    private var reportURL: URL? {
-        guard let email = Bundle.main.object(forInfoDictionaryKey: "PBSupportEmail") as? String, email.contains("@") else { return nil }
-        var c = URLComponents()
-        c.scheme = "mailto"
-        c.path = email
-        c.queryItems = [URLQueryItem(name: "subject", value: "Report a name in \(PulseKitConfig.appName)"),
-                        URLQueryItem(name: "body", value: "Name shown: \(standing.displayName)")]
-        return c.url
+        if let url = ReportName.url(standing.displayName) { Link(destination: url) { Label("Report name", systemImage: "flag") } }
     }
 }

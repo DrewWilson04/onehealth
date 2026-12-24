@@ -86,11 +86,23 @@ public final class FriendsService {
         sharesStreak = UserDefaults.standard.bool(forKey: Self.streakKey)
     }
 
+    #if DEBUG
+    @ObservationIgnored private var isExample = false
+    /// Shows friends as available for screenshots, without an iCloud account.
+    public func loadExample() {
+        isExample = true
+        status = .available
+    }
+    #endif
+
     public var hasName: Bool { !displayName.trimmingCharacters(in: .whitespaces).isEmpty }
 
     // MARK: Loading
 
     public func refresh() async {
+        #if DEBUG
+        if isExample { return }
+        #endif
         guard let c = container else { status = .unavailable("iCloud isn't configured for this build."); return }
         do {
             switch try await c.accountStatus() {
