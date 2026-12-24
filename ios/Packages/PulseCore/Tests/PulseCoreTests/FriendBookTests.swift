@@ -48,6 +48,8 @@ final class FriendBookTests: XCTestCase {
         for bad in ["1234", "123456", "12a45", "sam_runs", "٤٢١٣٥"] { XCTAssertNil(FriendCode.parse(bad), bad) }
     }
 
+    // Linux, where CI runs these tests, has no CryptoKit.
+    #if canImport(CryptoKit)
     func testOnlyTheFriendCanOpenAnInvitation() throws {
         let i = CompetitionInvitation(challengeID: "c1", title: "Step off", rule: "Most steps", end: DayKey(string: "2027-01-10")!,
                                       url: URL(string: "https://www.icloud.com/share/abc")!)
@@ -57,6 +59,7 @@ final class FriendBookTests: XCTestCase {
         XCTAssertThrowsError(try InvitationSeal.open(sealed, with: InvitationSeal.newPrivateKey()))
         XCTAssertNil(String(decoding: sealed, as: UTF8.self).range(of: "icloud"))
     }
+    #endif
 
     func testOnlyICloudLinksAreSafe() {
         func safe(_ u: String) -> Bool {
