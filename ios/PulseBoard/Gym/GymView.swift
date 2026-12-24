@@ -56,20 +56,31 @@ struct GymView: View {
             VStack(spacing: 16) {
                 BodyMapView(statuses: gym.recovery.statuses, female: BodyPicker.isFemale(services), highlighted: selected) { selected = $0 }
                     .frame(maxHeight: 360)
-                HStack(spacing: 0) {
-                    ForEach(RecoveryStatus.allCases.reversed(), id: \.self) { s in
-                        HStack(spacing: 5) {
-                            StatusDot(color: s.color, size: 9)
-                            Text(s.label).font(.caption).foregroundStyle(Midnight.secondary)
-                                .lineLimit(1).minimumScaleFactor(0.8)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                }
+                legend
                 Button { explaining = true } label: { Label("How recovery colors work", systemImage: "info.circle") }
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: 32)
             }
+        }
+    }
+
+    /// One line where it fits (iPad), then two, then a list for large text.
+    private var legend: some View {
+        let all = Array(RecoveryStatus.allCases.reversed())
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { ForEach(all, id: \.self) { legendItem($0) } }
+            VStack(spacing: 8) {
+                HStack(spacing: 14) { ForEach(all.prefix(3), id: \.self) { legendItem($0) } }
+                HStack(spacing: 14) { ForEach(all.dropFirst(3), id: \.self) { legendItem($0) } }
+            }
+            VStack(alignment: .leading, spacing: 8) { ForEach(all, id: \.self) { legendItem($0) } }
+        }
+    }
+
+    private func legendItem(_ s: RecoveryStatus) -> some View {
+        HStack(spacing: 5) {
+            StatusDot(color: s.color, size: 9)
+            Text(s.label).font(.caption).foregroundStyle(Midnight.secondary).lineLimit(1).fixedSize()
         }
     }
 
@@ -254,6 +265,9 @@ struct MuscleGroupSheet: View {
                     Text(GymFormat.ready(r.readyDate(m))).font(.footnote.weight(.semibold)).foregroundStyle(Midnight.secondary)
                 }
                 if let hit {
+                    if r.status(m) == .overworked {
+                        Text("Lifted again while it was red").font(.footnote.weight(.semibold)).foregroundStyle(RecoveryStatus.overworked.color)
+                    }
                     Text("\(GymFormat.when(hit.date)) · \(hit.workoutName)").font(.footnote).foregroundStyle(Midnight.secondary)
                     Text(hit.exercises.map { GymFormat.exercise($0) }.joined(separator: "\n")).font(.footnote).foregroundStyle(Midnight.secondary)
                 } else {

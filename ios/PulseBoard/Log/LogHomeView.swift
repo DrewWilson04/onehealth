@@ -125,8 +125,8 @@ struct LogHomeView: View {
     private func delete(_ s: Sample) async {
         do {
             try await services.writer.delete(id: s.id, metric: s.type)
-            _ = try? await services.store.deleteSamples(ids: [s.id])
-            await services.didWrite([s.type])
+            // The sync removes it from the local copy and fixes that day's totals.
+            await services.didWrite(FoodDay.metrics.contains(s.type) ? FoodDay.metrics : [s.type])
             await load()
         } catch {
             self.error = error.localizedDescription

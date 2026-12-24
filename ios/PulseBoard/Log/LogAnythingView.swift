@@ -71,11 +71,12 @@ struct LogAnythingView: View {
             .scrollDismissesKeyboard(.interactively)
             .background(Midnight.sheet.ignoresSafeArea())
             .safeAreaInset(edge: .bottom) {
-                Button(saving ? "Saving…" : "Save") { save(log) }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(log.isEmpty || saving)
-                    .opacity(log.isEmpty ? 0.4 : 1)
-                    .padding(20)
+                if !log.isEmpty {
+                    Button(saving ? "Saving…" : "Save") { save(log) }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .disabled(saving)
+                        .pinnedBar(Midnight.sheet)
+                }
             }
             .navigationTitle("Log anything")
             .navigationBarTitleDisplayMode(.inline)
@@ -100,12 +101,6 @@ struct LogAnythingView: View {
 
     private var suggestions: some View {
         VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Try one").font(.subheadline.weight(.semibold)).foregroundStyle(Midnight.secondary)
-                ForEach(examples, id: \.self) { e in
-                    Button(e) { text = e }.buttonStyle(PillButtonStyle())
-                }
-            }
             VStack(spacing: 0) {
                 row("Find a food", "fork.knife", Midnight.calories) { other = .food("") }
                 Divider().overlay(Midnight.divider)
@@ -115,6 +110,12 @@ struct LogAnythingView: View {
             }
             .padding(.horizontal, 16)
             .background(Midnight.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Try one").font(.subheadline.weight(.semibold)).foregroundStyle(Midnight.secondary)
+                ForEach(examples, id: \.self) { e in
+                    Button(e) { text = e }.buttonStyle(PillButtonStyle())
+                }
+            }
             Label("Logging meals from a photo is coming later.", systemImage: "camera")
                 .font(.footnote).foregroundStyle(Midnight.tertiary)
         }

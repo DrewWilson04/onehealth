@@ -133,12 +133,5 @@ struct FoodLogView: View {
 }
 
 extension MealSlot {
-    static var defaultForNow: MealSlot {
-        switch Calendar.current.component(.hour, from: Date()) {
-        case 4..<11: return .breakfast
-        case 11..<15: return .lunch
-        case 17..<22: return .dinner
-        default: return .snack
-        }
-    }
+    static var defaultForNow: MealSlot { .usual(hour: Calendar.current.component(.hour, from: Date())) }
 }

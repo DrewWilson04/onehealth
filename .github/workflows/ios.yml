@@ -60,7 +60,7 @@ jobs:
             xcrun simctl terminate "$UDID" "$ID" || true
             xcrun simctl launch "$UDID" "$ID" -demoTab $tab -profile.startTab $tab; shot $tab 12
           done
-          for s in overview details edit colors log food portion birthday weight; do
+          for s in nutrition foodgoals biceps overview female rows history details edit colors log food results portion birthday weight collapsed; do
             xcrun simctl terminate "$UDID" "$ID" || true
             xcrun simctl launch "$UDID" "$ID" -demoTab gym -profile.startTab gym -demoScreen $s; shot "screen-$s" 11
           done

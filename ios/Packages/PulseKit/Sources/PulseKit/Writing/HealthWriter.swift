@@ -24,7 +24,7 @@ public final class HealthWriter: @unchecked Sendable {
     let store: HKHealthStore
     public init(store: HKHealthStore) { self.store = store }
 
-    public static let mealKey = "PulseBoardMeal"
+    public static let mealKey = FoodDay.mealKey
     private func baseMetadata(_ extra: [String: Any] = [:]) -> [String: Any] {
         var m: [String: Any] = [HKMetadataKeyWasUserEntered: true]
         for (k, v) in extra { m[k] = v }
@@ -165,6 +165,27 @@ public final class HealthWriter: @unchecked Sendable {
 
     // MARK: Delete
 
+    /// Deletes a food this app wrote: the nutrient samples in `parts`, and
+    /// anything else saved together with them.
+    public func deleteFood(_ parts: [MetricID: String]) async throws {
+        var found: [UUID: HKObject] = [:]
+        var date: Date?
+        for (metric, id) in parts {
+            guard let uuid = UUID(uuidString: id), let m = MetricRegistry.type(metric), let type = HKMapping.sampleType(for: m),
+                  let s = try await store.samples(of: type, predicate: HKQuery.predicateForObject(with: uuid), limit: 1).first else { continue }
+            found[s.uuid] = s
+            date = s.startDate
+        }
+        guard let date else { throw HealthWriteError.notFound }
+        let sameTime = HKQuery.predicateForSamples(withStart: date.addingTimeInterval(-1), end: date.addingTimeInterval(1), options: [])
+        for case let c as HKCorrelation in (try? await store.samples(of: HKCorrelationType(.food), predicate: sameTime)) ?? []
+        where c.objects.contains(where: { found[$0.uuid] != nil }) {
+            found[c.uuid] = c
+            for o in c.objects { found[o.uuid] = o }
+        }
+        try await store.delete(Array(found.values))
+    }
+
     /// Deletes an entry this app wrote (HealthKit only allows deleting your
     /// own objects). Correlations delete their component samples too.
     public func delete(id: String, metric: MetricID) async throws {
@@ -176,7 +197,9 @@ public final class HealthWriter: @unchecked Sendable {
         if let t = HKMapping.sampleType(for: m) { types.append(t) }
         for t in types {
             if let obj = try await store.samples(of: t, predicate: pred, limit: 1).first {
-                if let c = obj as? HKCorrelation { try await store.delete(Array(c.objects) + [c]) } else { try await store.delete(obj) }
+                if let c = obj as? HKCorrelation { try await store.delete(Array(c.objects) + [c]) }
+                else if FoodDay.metrics.contains(metric) { try await deleteFood([metric: id]) }
+                else { try await store.delete(obj) }
                 return
             }
         }

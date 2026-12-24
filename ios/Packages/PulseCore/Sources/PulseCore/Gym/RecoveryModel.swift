@@ -17,6 +17,9 @@ import Foundation
 /// formula, and people vary a lot. The cardio values are a rule of thumb.
 public enum RecoveryModel {
     public static let range: ClosedRange<Double> = 24...96
+    /// Workouts that start closer together than this count as one session, so
+    /// logging a gym visit in two parts doesn't look like training twice.
+    public static let sameSessionHours: Double = 4
 
     public static func hours(for m: Muscle, in w: GymWorkout) -> Double {
         let sets = w.sets(for: m)

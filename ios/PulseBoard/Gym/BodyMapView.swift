@@ -2,13 +2,14 @@ import SwiftUI
 import PulseCore
 
 extension RecoveryStatus {
-    /// Green, yellow, orange, red.
+    /// Green, yellow, orange, red, and purple for a red muscle lifted again.
     var color: Color {
         switch self {
         case .ready: return Color(hex: 0x34D399)
         case .soon: return Color(hex: 0xFACC15)
         case .recovering: return Color(hex: 0xFB923C)
         case .justTrained: return Color(hex: 0xEF4444)
+        case .overworked: return Color(hex: 0xA855F7)
         }
     }
 }

@@ -294,6 +294,6 @@ struct AddDetailsView: View {
             dismiss()
         }
         .buttonStyle(PillButtonStyle())
-        .padding(.bottom, 12)
+        .pinnedBar(Midnight.background)
     }
 }
