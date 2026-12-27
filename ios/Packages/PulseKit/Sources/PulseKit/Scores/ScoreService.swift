@@ -10,6 +10,8 @@ public actor ScoreService {
     var preferredSources: [MetricID: String] = [:]
     var priority: SourcePriority = .default
     var sleepGoalMinutes: Double = 480
+    /// Workouts logged in the app, set before scores are computed.
+    var sessions: [EffortSession] = []
     static let loadKind = "load"
 
     public init(provider: HealthKitProvider, store: LocalStore, calendar: Calendar = .pulse()) {
@@ -18,7 +20,9 @@ public actor ScoreService {
         self.calendar = calendar
     }
 
-    public func configure(preferredSources: [MetricID: String], priority: SourcePriority, sleepGoalMinutes: Double) {
+    public func configure(preferredSources: [MetricID: String], priority: SourcePriority, sleepGoalMinutes: Double,
+                          sessions: [EffortSession] = []) {
+        self.sessions = sessions
         self.preferredSources = preferredSources
         self.priority = priority
         self.sleepGoalMinutes = sleepGoalMinutes
@@ -43,7 +47,8 @@ public actor ScoreService {
     }
 
     /// Score history from the cache, computing missing days (Readiness and
-    /// Sleep only need cached data, so this is cheap).
+    /// Sleep only need cached data, so this is cheap). Readiness is the morning's
+    /// value, so days compare however late each was last looked at.
     public func history(_ kind: ScoreKind, from: DayKey, to: DayKey) async -> [ScoreResult] {
         var cached = (try? await store.scores(kind.rawValue, from: from, to: to, as: ScoreResult.self)) ?? [:]
         let cheap = kind == .readiness || kind == .sleep
@@ -57,7 +62,12 @@ public actor ScoreService {
                 }
             }
         }
-        return cached.values.sorted { $0.day < $1.day }
+        return cached.values.map { r in
+            guard kind == .readiness, let morning = r.extras["morning"] else { return r }
+            var r = r
+            r.value = morning
+            return r
+        }.sorted { $0.day < $1.day }
     }
 
     /// Called after ingestion with dirty days.
@@ -119,10 +129,20 @@ public actor ScoreService {
             observedMax = maxRows.compactMap(\.max).max()
         }
 
-        return ScoreInputs(day: day, calendar: cal, hrvBySource: hrv, preferredHRVSource: preferredSources[.hrv],
+        var out = ScoreInputs(day: day, calendar: cal, hrvBySource: hrv, preferredHRVSource: preferredSources[.hrv],
                            restingHR: rhr, nights: nights, sleepGoalMinutes: sleepGoalMinutes, heartRate: hr, steps: steps,
                            workouts: workouts, loadHistory: load, age: provider.age(), sex: provider.biologicalSex(),
                            observedMaxHR: observedMax, now: now)
+        if includeIntraday {
+            out.sessions = sessions.filter { $0.end > dayStart && $0.start < now }
+            var food: [Date: FoodIntake] = [:]
+            for s in (try? await store.samples(.carbohydrates, from: dayStart, to: now)) ?? [] { food[s.start, default: .init(time: s.start, carbs: 0, protein: 0)].carbs += s.value }
+            for s in (try? await store.samples(.protein, from: dayStart, to: now)) ?? [] { food[s.start, default: .init(time: s.start, carbs: 0, protein: 0)].protein += s.value }
+            out.food = food.values.filter { $0.time >= dayStart }.sorted { $0.time < $1.time }
+            let weights = (try? await store.aggregates(.bodyMass, period: .day, from: day.addingDays(-90), to: day)) ?? []
+            out.weightKg = weights.filter { !$0.isEstimated }.max { $0.day < $1.day }.flatMap { $0.latest ?? $0.average }
+        }
+        return out
     }
 
     /// Daily TRIMP for the 28 days before `day` (cached; missing days are

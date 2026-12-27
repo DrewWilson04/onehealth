@@ -5,7 +5,7 @@ import { type DayKey, LOCAL, addDays, dayKeyOf, dayStartMs, keyToEpochDay, range
 import { aggValue, metric, sourceKey, type DailyAggregate } from '../core/model';
 import { SourcePriority } from '../core/source';
 import { mergeWorkouts, sleepNights, type SleepNight } from '../core/dedup';
-import { computeAll, trimp, estimateMaxHR, baseline, type HRPoint, type ScoreInputs, type ScoreKind, type ScoreResult } from '../core/scores';
+import { computeAll, trimp, estimateMaxHR, baseline, type FoodIntake, type HRPoint, type ScoreInputs, type ScoreKind, type ScoreResult } from '../core/scores';
 import { DEFAULT_GOALS, type Goal } from '../core/aggregate';
 import { runInsights, withWorkoutFlags, type Features, type Finding } from '../core/insights';
 
@@ -77,6 +77,8 @@ async function buildInputs(day: DayKey, info: ImportInfo | undefined, s: Setting
   let heartRate: HRPoint[] = [], steps: [number, number][] = [], workouts: [number, number][] = [];
   const loadHistory = new Map<DayKey, number>();
   let observedMaxHR: number | undefined;
+  const food: FoodIntake[] = [];
+  let weightKg: number | undefined;
   if (intradayToo) {
     const it = await intraday(day);
     if (it) {
@@ -86,6 +88,18 @@ async function buildInputs(day: DayKey, info: ImportInfo | undefined, s: Setting
     }
     const w = await samples('workout', dayStartMs(day, LOCAL), dayStartMs(addDays(day, 1), LOCAL));
     workouts = w.map((x) => [x.start, x.end]);
+    const eaten = new Map<number, FoodIntake>();
+    for (const [id, k] of [['carbohydrates', 'carbs'], ['protein', 'protein']] as const) {
+      for (const x of await samples(id, dayStartMs(day, LOCAL), dayStartMs(addDays(day, 1), LOCAL))) {
+        const f = eaten.get(x.start) ?? { time: x.start, carbs: 0, protein: 0 };
+        f[k] += x.value;
+        eaten.set(x.start, f);
+      }
+    }
+    food.push(...eaten.values());
+    const weights = (await aggregates('bodyMass', 'day', addDays(day, -90), day)).filter((r) => !r.isEstimated);
+    const newest = weights.sort((a, b) => (a.day < b.day ? 1 : -1))[0];
+    weightKg = newest?.latest ?? newest?.average;
     const months = await aggregates('heartRate', 'month', addDays(day, -365), day);
     const maxes = months.map((m) => m.max).filter((v): v is number => v !== undefined);
     observedMaxHR = maxes.length ? Math.max(...maxes) : undefined;
@@ -105,7 +119,7 @@ async function buildInputs(day: DayKey, info: ImportInfo | undefined, s: Setting
   const end = dayStartMs(addDays(day, 1), LOCAL);
   return {
     day, zone: LOCAL, hrvBySource, preferredHRVSource: s.preferred.hrv, restingHR, nights: nightMap, sleepGoalMinutes: s.sleepGoalMinutes,
-    heartRate, steps, workouts, loadHistory, age: ageOn(info, day), sex: sexOf(info), observedMaxHR,
+    heartRate, steps, workouts, loadHistory, age: ageOn(info, day), sex: sexOf(info), observedMaxHR, food, weightKg,
     now: info?.exportDate ? Math.min(info.exportDate, end) : end,
   };
 }
@@ -117,7 +131,11 @@ export async function scoresFor(day: DayKey, info: ImportInfo | undefined, s: Se
 export async function scoreHistory(kind: ScoreKind, from: DayKey, to: DayKey, info: ImportInfo | undefined, s: Settings): Promise<ScoreResult[]> {
   const out: ScoreResult[] = [];
   const heavy = kind === 'strain' || kind === 'energy';
-  for (const d of range(from, to)) out.push((computeAll(await buildInputs(d, info, s, heavy)))[kind]);
+  for (const d of range(from, to)) {
+    const r = computeAll(await buildInputs(d, info, s, heavy))[kind];
+    // Days compare by the morning's readiness, before training and time awake.
+    out.push(kind === 'readiness' && r.extras.morning !== undefined ? { ...r, value: r.extras.morning } : r);
+  }
   return out;
 }
 

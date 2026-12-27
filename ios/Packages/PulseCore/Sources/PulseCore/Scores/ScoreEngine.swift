@@ -24,6 +24,10 @@ public struct ScoreInputs: Sendable {
     public var observedMaxHR: Double?
     /// End of the simulation window for Energy (now, or end of day).
     public var now: Date
+    /// Workouts logged by hand, for Readiness.
+    public var sessions: [EffortSession] = []
+    public var food: [FoodIntake] = []
+    public var weightKg: Double?
 
     public init(day: DayKey, calendar: Calendar, hrvBySource: [String: [DayKey: Double]], preferredHRVSource: String? = nil,
                 restingHR: [DayKey: Double], nights: [DayKey: SleepNight], sleepGoalMinutes: Double = 480,
@@ -78,7 +82,7 @@ public enum ScoreEngine {
         let hrv = src.flatMap { i.hrvBySource[$0] } ?? [:]
         let hrvFill = hrv[d] == nil ? GapFiller.fillDaily(hrv, from: d, through: d)[d] : nil
         let rhrFill = i.restingHR[d] == nil ? GapFiller.fillDaily(i.restingHR, from: d, through: d)[d] : nil
-        let readiness = ReadinessScorer.score(day: d, .init(hrv: hrv, hrvTodayFilled: hrvFill, rhr: i.restingHR,
+        let morning = ReadinessScorer.score(day: d, .init(hrv: hrv, hrvTodayFilled: hrvFill, rhr: i.restingHR,
                                                              rhrTodayFilled: rhrFill, sleep: sleep.value == nil ? nil : sleep))
 
         // Strain
@@ -93,8 +97,12 @@ public enum ScoreEngine {
             .map { DateInterval(start: $0.start, end: $0.end) }
         let slots = EnergyModel.slots(from: max(wake, dayStart), to: end, hr: i.heartRate, steps: i.steps,
                                       workouts: i.workouts, sleep: naps)
-        let hrvSub = readiness.components.first { $0.name == "HRV" }?.score
+        let hrvSub = morning.extras["hrvLastNight"]
         let energy = EnergyModel.score(day: d, sleep: sleep.value == nil ? nil : sleep, hrvSubScore: hrvSub, slots: slots, profile: prof)
+
+        let readiness = LiveReadiness.apply(to: morning, dayStart: dayStart, wake: i.nights[d]?.wakeTime, now: end, hr: i.heartRate,
+                                            sessions: i.sessions, food: i.food, weightKg: i.weightKg, naps: naps,
+                                            loadHistory: i.loadHistory, profile: prof)
 
         return [.sleep: sleep, .readiness: readiness, .strain: strain, .energy: energy]
     }

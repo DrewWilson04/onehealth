@@ -67,6 +67,8 @@ public struct GymWorkout: Codable, Hashable, Sendable, Identifiable {
     /// Sets are still being added. See `GymWorkout+Session`.
     public var inProgress: Bool?
     public var lastSetAt: Date?
+    /// What to do in a live workout started from a split.
+    public var plan: [GymExercise]?
     public var lastExerciseID: UUID?
     /// Logged live here, so a watch's recording of it joins it whenever it arrives.
     public var awaitsRecording: Bool?

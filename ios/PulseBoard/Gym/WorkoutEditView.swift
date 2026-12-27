@@ -113,7 +113,7 @@ struct WorkoutEditView: View {
     }
 }
 
-private struct ExerciseFields: View {
+struct ExerciseFields: View {
     @Binding var exercise: GymExercise
     let units: UnitPrefs
     var onRemove: () -> Void

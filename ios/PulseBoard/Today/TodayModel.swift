@@ -104,7 +104,7 @@ final class TodayModel {
         let priority = services.settings.sourcePriority.preferring(services.settings.preferredSources[.sleep])
         let nights = SleepMerger.nights(sleepSamples, priority: priority, calendar: cal)
         let rings = try? await services.provider.activityRings(days: 1, calendar: cal)[today]
-        if services.todayScores.isEmpty { await services.refreshScores() }
+        await services.refreshStaleScores()
         if services.consistency == nil { await services.refreshConsistency() }
         guard !Task.isCancelled else { return }
 

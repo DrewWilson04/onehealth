@@ -1,15 +1,20 @@
 import Foundation
 
-/// Readiness (0–100). See /docs/scores.md §Readiness.
+/// The morning's readiness (0–100), which `LiveReadiness` then moves through
+/// the day. See /docs/scores.md §Readiness.
 ///
 /// HRV and resting HR are scored against the user's own 30-day baseline
 /// (≥ 10 days required) from the *same source*, because devices measure HRV
-/// differently. Sleep contributes the Sleep Score.
+/// differently. HRV is half last night and half the 7-day average, which follows
+/// recovery better than a single night. Sleep contributes the Sleep Score.
 public enum ReadinessScorer {
     public static let weights = (hrv: 0.40, rhr: 0.25, sleep: 0.35)
     /// Floors stop tiny baseline SDs from producing extreme z-scores.
     public static let minLnHRVSD = 0.10
     public static let minRHRSD = 2.0
+
+    /// Nights needed in the last 7 (including today) to use the average.
+    public static let minWeekDays = 4
 
     /// z = 0 → ≈ 65, +1 SD → ≈ 86, −1 SD → ≈ 35.
     public static func hrvScore(z: Double) -> Double { 100 * ScoreMath.logistic(0.6 + 1.2 * z) }
@@ -38,13 +43,18 @@ public enum ReadinessScorer {
         var used: [String] = [], missing: [String] = []
         var estimated = false
         var worstConf: Confidence = .high
+        var extras: [String: Double] = [:]
 
         // HRV
         var hrvPart: (score: Double?, raw: Double?, base: Double?, est: Bool) = (nil, nil, nil, false)
         let hrvBase = Baseline.compute(i.hrv, before: day, logTransform: true)
         let hrvToday = i.hrv[day].map { FilledValue(value: $0, isEstimated: false, confidence: nil) } ?? i.hrvTodayFilled
         if let b = hrvBase, let t = hrvToday, t.value > 0 {
-            let z = (log(t.value) - b.mean) / max(b.sd, minLnHRVSD)
+            let sd = max(b.sd, minLnHRVSD)
+            var z = (log(t.value) - b.mean) / sd
+            extras["hrvLastNight"] = hrvScore(z: z)
+            let week = (0..<7).compactMap { i.hrv[day.addingDays(-$0)] }.filter { $0 > 0 }.map { log($0) }
+            if week.count >= minWeekDays { z = (z + (ScoreMath.mean(week) - b.mean) / sd) / 2 }
             hrvPart = (hrvScore(z: z), t.value, exp(b.mean), t.isEstimated)
             used.append("HRV vs 30-day baseline")
             if t.isEstimated { estimated = true; worstConf = min(worstConf, t.confidence ?? .low) }
@@ -86,6 +96,6 @@ public enum ReadinessScorer {
         var conf: Confidence = comps.count == 3 ? .high : (comps.count == 2 ? .medium : .low)
         if estimated { conf = min(conf, worstConf, .medium) }
         return ScoreResult(kind: .readiness, day: day, value: value.map { ($0 * 10).rounded() / 10 }, components: comps,
-                           inputsUsed: used, missingInputs: missing, confidence: conf, isEstimated: estimated)
+                           inputsUsed: used, missingInputs: missing, confidence: conf, isEstimated: estimated, extras: extras)
     }
 }

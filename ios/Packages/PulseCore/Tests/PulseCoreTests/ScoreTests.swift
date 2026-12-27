@@ -20,18 +20,26 @@ enum ScoreFixture {
         let hr = ((c["heartRate"] as? [[Any]]) ?? []).map { HRPoint(time: Fixtures.iso($0[0] as! String), bpm: ($0[1] as! NSNumber).doubleValue) }
         let steps = ((c["steps"] as? [[Any]]) ?? []).map { (Fixtures.iso($0[0] as! String), ($0[1] as! NSNumber).doubleValue) }
         let workouts = ((c["workouts"] as? [[String]]) ?? []).map { DateInterval(start: Fixtures.iso($0[0]), end: Fixtures.iso($0[1])) }
-        return ScoreInputs(day: day, calendar: cal, hrvBySource: hrv, restingHR: dayMap(c["restingHR"]), nights: nights,
+        var out = ScoreInputs(day: day, calendar: cal, hrvBySource: hrv, restingHR: dayMap(c["restingHR"]), nights: nights,
                            sleepGoalMinutes: (c["sleepGoalMinutes"] as? NSNumber)?.doubleValue ?? 480,
                            heartRate: hr, steps: steps, workouts: workouts, loadHistory: dayMap(c["loadHistory"]),
                            age: (c["age"] as? NSNumber)?.doubleValue, sex: BiologicalSex(rawValue: c["sex"] as? String ?? "") ?? .unknown,
                            observedMaxHR: (c["observedMaxHR"] as? NSNumber)?.doubleValue, now: Fixtures.iso(c["now"] as! String))
+        out.sessions = ((c["sessions"] as? [[Any]]) ?? []).map {
+            EffortSession(start: Fixtures.iso($0[0] as! String), end: Fixtures.iso($0[1] as! String), effort: ($0[2] as! NSNumber).doubleValue, isGuess: ($0[3] as! NSNumber).boolValue)
+        }
+        out.food = ((c["food"] as? [[Any]]) ?? []).map {
+            FoodIntake(time: Fixtures.iso($0[0] as! String), carbs: ($0[1] as! NSNumber).doubleValue, protein: ($0[2] as! NSNumber).doubleValue)
+        }
+        out.weightKg = (c["weightKg"] as? NSNumber)?.doubleValue
+        return out
     }
 
     static func summarize(_ r: ScoreResult) -> [String: Any] {
         var d: [String: Any] = ["confidence": r.confidence.rawValue, "isEstimated": r.isEstimated,
                                 "components": r.components.map(\.name)]
         d["value"] = r.value.map { ($0 * 100).rounded() / 100 } ?? NSNull()
-        for k in ["trimp", "acwr", "start"] { if let v = r.extras[k] { d[k] = (v * 100).rounded() / 100 } }
+        for k in ["trimp", "acwr", "start", "morning", "training", "refuel", "awake"] { if let v = r.extras[k] { d[k] = (v * 100).rounded() / 100 } }
         return d
     }
 }
@@ -63,7 +71,7 @@ final class ScoreFixtureTests: XCTestCase {
                 XCTAssertEqual(r.confidence.rawValue, e["confidence"] as? String, "\(name) \(kind) confidence")
                 XCTAssertEqual(r.isEstimated, e["isEstimated"] as? Bool, "\(name) \(kind) estimated")
                 XCTAssertEqual(r.components.map(\.name), e["components"] as? [String], "\(name) \(kind) components")
-                for k in ["trimp", "acwr", "start"] {
+                for k in ["trimp", "acwr", "start", "morning", "training", "refuel", "awake"] {
                     if let ev = e[k] as? NSNumber { XCTAssertClose(r.extras[k], ev.doubleValue, accuracy: tol, "\(name) \(kind) \(k)") }
                 }
             }

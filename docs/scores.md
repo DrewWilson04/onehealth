@@ -46,15 +46,43 @@ Both are tested against [`fixtures/scores_cases.json`](fixtures/scores_cases.jso
 
 ## Readiness (0–100) — free
 
+Readiness has two parts: the morning's score, and a live adjustment that moves it all day.
+
+### Morning score
+
 | Component | Weight | Sub-score |
 |---|---|---|
-| HRV | 0.40 | `z = (ln HRV_today − mean(ln HRV)) / max(sd, 0.10)`; `100 · logistic(0.6 + 1.2 z)` |
+| HRV | 0.40 | `z = (ln HRV − mean(ln HRV)) / max(sd, 0.10)`, averaged over last night and the last 7 days (last night alone with fewer than 4 of 7 nights); `100 · logistic(0.6 + 1.2 z)` |
 | Resting HR | 0.25 | `z = (RHR_today − mean) / max(sd, 2 bpm)`; `100 · logistic(0.6 − 1.2 z)` |
 | Sleep | 0.35 | The Sleep Score above |
 
 - At the baseline (z = 0) each sub-score is about 65; +1 SD gives about 86, and −1 SD about 35.
 - **Not enough data:** neither HRV nor RHR has both a baseline and a today value (measured or gap-filled).
 - **Confidence:** high with 3 components, medium with 2, low with 1. If any input was estimated, confidence is at most medium.
+
+### Live adjustment
+
+`live = morning · (1 − training) · (1 − awake)`, worked out from data since waking. No rule uses the time of day.
+
+**Training:** `0.5 · (1 − e^(−F/2))`, where `F = Σ load · e^(−Δt/τ) · (1 − 0.2 · refueled) / usual`.
+- `load` is the TRIMP of each heart-rate interval (see Strain).
+- `τ` is a third of the recovery time, so 95 % has faded by then: 24 h up to 60 % HRR, rising to 48 h at 85 %.
+- `usual` is the mean daily TRIMP of the last 28 days (at least 40; 60 with fewer than 7 days).
+- **Logged workouts:** `minutes · effort (0–10) · 0.25`, minus the TRIMP heart rate already counted. Unrated lifting counts as 5. Other unrated workouts count as 3, and only when there is no heart rate.
+- `refueled` (0–1) is the mean of `carbs / 1.2 g/kg` and `protein / 0.3 g/kg`, each at most 1, eaten **after** that load. Missing food never lowers the score.
+
+**Awake:** `0.25 · P`. Sleep pressure `P` starts at 0 on waking, rises towards 1 with a time constant of 18.2 h, and falls with 4.2 h during naps. Without a recorded night it is left out.
+
+Earlier days' training isn't counted here, because overnight HRV and resting HR already show it. History, insights and exports use the morning score, so days are comparable.
+
+**Where the numbers come from**
+- Fading training fatigue: Banister's fitness–fatigue model.
+- Recovery times: [Stanley et al. 2013](https://doi.org/10.1007/s40279-013-0083-4).
+- Sleep pressure: Daan, Beersma & Borbély 1984, values as given in [this 2025 paper's preprint](https://www.biorxiv.org/content/10.1101/2025.01.22.634299v1.full).
+- Food amounts: [ISSN 2017](https://doi.org/10.1186/s12970-017-0189-4).
+- Effort × minutes: [Haddad et al. 2017](https://doi.org/10.3389/fnins.2017.00612).
+- 7-day HRV: [Australian Institute of Sport](https://www.ais.gov.au/__data/assets/pdf_file/0013/1130260/HRV-BPG_FINAL.pdf).
+- **Our own choices, not from a study:** the 0.5, 0.25 and 0.2 limits, the `F/2` curve, the 0.25 effort conversion, the minimum and default loads, and the component weights.
 
 ## Strain / Training Load (0–21) — Pro
 

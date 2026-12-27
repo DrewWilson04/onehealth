@@ -32,6 +32,8 @@ final class AppServices {
     let calendar: Calendar
     /// Today's scores (observed by the dashboard).
     var todayScores: [ScoreKind: ScoreResult] = [:]
+    /// When today's scores were last worked out, and the gym log they used.
+    @ObservationIgnored private var scored: (at: Date, gym: Int)?
     /// Days-of-consistency streak (Today, Account, friends).
     private(set) var consistency: StreakInfo?
 
@@ -145,7 +147,7 @@ final class AppServices {
     /// Hook for everything that depends on cached data: derived scores
     /// (Milestone 6), widget snapshot (Milestone 4), watch sync (Milestone 11).
     func afterDataChange(days: Set<DayKey> = [], metrics: Set<MetricID> = []) async {
-        let scoreInputs: Set<MetricID> = [.hrv, .restingHeartRate, .sleep, .heartRate, .steps, .workout]
+        let scoreInputs: Set<MetricID> = [.hrv, .restingHeartRate, .sleep, .heartRate, .steps, .workout, .carbohydrates, .protein]
         let today = DayKey.today(calendar)
         if !days.isEmpty && (metrics.isEmpty || !metrics.isDisjoint(with: scoreInputs)) {
             // Sleep/HRV changes affect the following day's scores too.
@@ -239,9 +241,22 @@ final class AppServices {
         return best
     }
 
+    /// Readiness and energy move with time and with workouts logged here, so they
+    /// are worked out again every few minutes while the user is looking.
+    func refreshStaleScores() async {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "demoTab") != nil { return }
+        #endif
+        if let s = scored, Date().timeIntervalSince(s.at) < 5 * 60, s.gym == GymStore.shared.revision, !todayScores.isEmpty { return }
+        await refreshScores(force: true)
+    }
+
     func refreshScores(force: Bool = false) async {
+        let today = DayKey.today(calendar)
+        let recent = GymStore.shared.workouts.filter { DayKey($0.date, calendar: calendar) >= today.addingDays(-1) }
         await scoreService.configure(preferredSources: settings.preferredSources, priority: settings.sourcePriority,
-                                     sleepGoalMinutes: settings.preferences.sleepGoalMinutes)
+                                     sleepGoalMinutes: settings.preferences.sleepGoalMinutes, sessions: recent.compactMap(\.effortSession))
+        if force { scored = (Date(), GymStore.shared.revision) }
         todayScores = await scoreService.scores(for: DayKey.today(calendar), force: force)
     }
 
@@ -331,6 +346,7 @@ final class AppServices {
         try? await store.eraseEverything()
         settings.eraseAll()
         GymStore.shared.eraseAll()
+        SplitStore.shared.eraseAll()
         await insights.invalidate()
         try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("exports", isDirectory: true))
         WidgetSnapshotWriter.clear(day: DayKey.today(calendar))

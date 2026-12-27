@@ -27,6 +27,18 @@ struct PulseBoardApp: App {
                     print("CHECK done")
                 }
                 .task {
+                    guard UserDefaults.standard.bool(forKey: "readinessCheck") else { return }
+                    let s = AppServices.shared
+                    for round in 1...2 {
+                        try? await Task.sleep(for: .seconds(12))
+                        await s.refreshScores(force: true)
+                        guard let r = s.todayScores[.readiness] else { continue }
+                        print("CHECK \(round) value=\(r.value ?? -1) \(r.extras.sorted { $0.key < $1.key }.map { "\($0.key)=\(($0.value * 10).rounded() / 10)" })")
+                        print("CHECK \(round) used=\(r.inputsUsed) missing=\(r.missingInputs) reason=\(r.reason ?? "-")")
+                    }
+                    print("CHECK done")
+                }
+                .task {
                     guard UserDefaults.standard.bool(forKey: "friendsCheck") else { return }
                     for line in await AppServices.shared.people.check() { print("CHECK \(line)") }
                     print("CHECK done")
