@@ -2,7 +2,7 @@ import SwiftUI
 import PulseCore
 import PulseKit
 
-/// Gym tab: a body map colored by recovery, the muscle groups, and recent workouts.
+/// Gym tab: a body map colored by recovery, the muscle groups, workout splits and recent workouts.
 struct GymView: View {
     @Environment(AppServices.self) private var services
     @Environment(IngestionStatus.self) private var status
@@ -29,6 +29,7 @@ struct GymView: View {
                 if gym.hasSamples { sampleBanner }
                 map
                 groups
+                SplitsSection()
                 recent
             }
             .padding(20)

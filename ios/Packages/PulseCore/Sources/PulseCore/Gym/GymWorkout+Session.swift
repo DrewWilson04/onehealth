@@ -72,6 +72,7 @@ extension GymWorkout {
         let end = now.timeIntervalSince(last) > 20 * 60 ? last.addingTimeInterval(3 * 60) : now
         durationMinutes = max(1, end.timeIntervalSince(date) / 60)
         inProgress = nil
+        plan = nil
         awaitsRecording = true
     }
 

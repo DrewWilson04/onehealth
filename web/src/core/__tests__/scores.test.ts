@@ -22,6 +22,8 @@ function inputs(c: any): ScoreInputs {
     heartRate: (c.heartRate ?? []).map((p: [string, number]) => ({ time: iso(p[0]), bpm: p[1] })),
     steps: (c.steps ?? []).map((p: [string, number]) => [iso(p[0]), p[1]]), workouts: (c.workouts ?? []).map((w: [string, string]) => [iso(w[0]), iso(w[1])]),
     loadHistory: dm(c.loadHistory), age: c.age ?? undefined, sex: c.sex ?? 'unknown', observedMaxHR: c.observedMaxHR ?? undefined, now: iso(c.now),
+    sessions: (c.sessions ?? []).map((s: [string, string, number, boolean]) => ({ start: iso(s[0]), end: iso(s[1]), effort: s[2], isGuess: s[3] })),
+    food: (c.food ?? []).map((x: [string, number, number]) => ({ time: iso(x[0]), carbs: x[1], protein: x[2] })), weightKg: c.weightKg ?? undefined,
   };
 }
 
@@ -36,7 +38,7 @@ describe('derived scores reproduce iOS (shared fixtures)', () => {
         expect(got.confidence, `${kind} confidence`).toBe(e.confidence);
         expect(got.isEstimated, `${kind} estimated`).toBe(e.isEstimated);
         expect(got.components.map((x) => x.name), `${kind} components`).toEqual(e.components);
-        for (const k of ['trimp', 'acwr', 'start']) {
+        for (const k of ['trimp', 'acwr', 'start', 'morning', 'training', 'refuel', 'awake']) {
           if (e[k] !== undefined) expect(Math.abs(got.extras[k] - (e[k] as number)), `${kind} ${k}`).toBeLessThanOrEqual(f.tolerance);
         }
       }

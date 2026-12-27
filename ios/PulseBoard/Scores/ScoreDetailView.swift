@@ -41,8 +41,10 @@ struct ScoreDetailView: View {
             if kind == .energy, let series = result?.series, series.count > 1 { energyChart(series) }
             if kind == .strain, let r = result { strainDetails(r) }
 
+            if kind == .readiness, let r = result, let morning = r.extras["morning"] { sinceWaking(r, morning: morning) }
+
             if let comps = result?.components, !comps.isEmpty {
-                Section("What went into it") {
+                Section(kind == .readiness ? "This morning's score" : "What went into it") {
                     ForEach(comps, id: \.name) { c in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
@@ -86,7 +88,7 @@ struct ScoreDetailView: View {
                     Button("See full history with Pro") { showPaywall = true }
                 }
             } header: {
-                Text(fullHistory ? "Last 90 days" : "Last 30 days")
+                Text((fullHistory ? "Last 90 days" : "Last 30 days") + (kind == .readiness ? ", each morning" : ""))
             }
 
             Section { NavigationLink("How this score works") { AboutScoresView() } }
@@ -107,6 +109,18 @@ struct ScoreDetailView: View {
         case "Efficiency": return "\(Int(raw))% of time in bed asleep"
         case "Consistency": return "Bed/wake times vary by ±\(Int(raw)) min"
         default: return ""
+        }
+    }
+
+    private func sinceWaking(_ r: ScoreResult, morning: Double) -> some View {
+        func points(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(0...1)).sign(strategy: .always(includingZero: false))) }
+        return Section {
+            LabeledContent("This morning", value: "\(Int(morning.rounded()))")
+            LabeledContent("Training", value: points(-(r.extras["training"] ?? 0)))
+            if let f = r.extras["refuel"], f >= 0.1 { LabeledContent("Food after training", value: points(f)) }
+            LabeledContent(r.extras["hoursAwake"].map { "Awake \(Fmt.duration(minutes: $0 * 60))" } ?? "Time awake", value: points(-(r.extras["awake"] ?? 0)))
+        } header: { Text("Since you woke up") } footer: {
+            Text("Training fades over the next day or two. Eating carbs and protein after a workout wins some of it back, and a night's sleep starts the score again.")
         }
     }
 

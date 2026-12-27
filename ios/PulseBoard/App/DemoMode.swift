@@ -140,6 +140,12 @@ struct DemoScreen: ViewModifier {
             NavigationStack { AccountView() }.onAppear { AccentStore.shared.choice = AccentChoice(rawValue: name ?? "") ?? .yellow }
         case "nutrition": NavigationStack { TodayView(page: .nutrition) }
         case "foodgoals": NavigationStack { NutritionGoalsView(isSheet: true) }
+        case "split": NavigationStack { SplitDetailView(id: WorkoutSplit.readyMade[0].id) }
+        case "splitedit": SplitEditView(split: WorkoutSplit.readyMade[0].copy())
+        case "splits": NavigationStack { ScrollView { SplitsSection().padding(20) }.background(Midnight.background.ignoresSafeArea()) }
+        case "readiness": NavigationStack { ScoreDetailView(kind: .readiness) }
+        case "plan":
+            NavigationStack { GymView() }.onAppear { GymStore.shared.startLive(following: WorkoutSplit.readyMade[0].days[0]) }
         case "biceps": MuscleGroupSheet(group: .arms) {}
         case "history": NavigationStack { GymHistoryView() }
         case "results": FoodSearchView(start: .search("Fairlife shake 30g")) {}

@@ -23,6 +23,19 @@ extension GymStore {
         add(.live(from: date))
     }
 
+    /// Starts a day of a split.
+    func startLive(following day: WorkoutSplit.Day) {
+        guard live == nil else { return }
+        add(.live(from: Date(), following: day))
+    }
+
+    /// Logs one set of a planned exercise.
+    func addPlanned(_ e: GymExercise) {
+        guard let w = live else { return }
+        let last = finished.lazy.compactMap { $0.strength.last { $0.weightKg != nil && $0.name.caseInsensitiveCompare(e.name) == .orderedSame } }.first
+        addToLive([w.nextSet(of: e, lastTime: last)])
+    }
+
     /// Adds sets to the workout in progress, starting one if needed.
     func addToLive(_ exercises: [GymExercise]) {
         let now = Date()

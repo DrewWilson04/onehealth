@@ -57,10 +57,14 @@ struct LiveWorkoutCard: View {
         MidnightCard {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Current workout").font(.headline).foregroundStyle(Midnight.text)
+                    Text(w.name == GymWorkout.liveName ? "Current workout" : w.name).font(.headline).foregroundStyle(Midnight.text)
                     Spacer()
                     Text(w.date, style: .timer).font(.headline.monospacedDigit()).foregroundStyle(Midnight.accent)
                         .multilineTextAlignment(.trailing)
+                }
+                if w.plan?.isEmpty == false {
+                    PlanChecklist(workout: w)
+                    if !w.exercises.isEmpty { Divider().overlay(Midnight.divider) }
                 }
                 ForEach(w.exercises) { e in
                     HStack(alignment: .firstTextBaseline) {

@@ -138,11 +138,17 @@ export const rhrScore = (z: number) => 100 * logistic(0.6 - 1.2 * z);
 export function readinessScore(day: DayKey, i: { hrv: Map<DayKey, number>; hrvTodayFilled?: FilledValue; rhr: Map<DayKey, number>; rhrTodayFilled?: FilledValue; sleep?: ScoreResult }): ScoreResult {
   const used: string[] = [], missing: string[] = [];
   let estimated = false, worst: Confidence = 'high';
+  const extras: Record<string, number> = {};
   let hrvP: Part = { name: 'HRV', weight: 0.4, est: false };
   const hb = baseline(i.hrv, day, 30, 10, true);
   const ht = i.hrv.has(day) ? { value: i.hrv.get(day)!, isEstimated: false } as FilledValue : i.hrvTodayFilled;
   if (hb && ht && ht.value > 0) {
-    const z = (Math.log(ht.value) - hb.mean) / Math.max(hb.sd, 0.1);
+    const s = Math.max(hb.sd, 0.1);
+    let z = (Math.log(ht.value) - hb.mean) / s;
+    extras.hrvLastNight = hrvScore(z);
+    // Half last night, half the 7-day average (4+ nights), which follows recovery better.
+    const week = [0, 1, 2, 3, 4, 5, 6].map((k) => i.hrv.get(addDays(day, -k))).filter((v): v is number => v !== undefined && v > 0).map(Math.log);
+    if (week.length >= 4) z = (z + (mean(week) - hb.mean) / s) / 2;
     hrvP = { name: 'HRV', score: hrvScore(z), weight: 0.4, raw: ht.value, baseline: Math.exp(hb.mean), est: ht.isEstimated };
     used.push('HRV vs 30-day baseline');
     if (ht.isEstimated) { estimated = true; worst = minConf(worst, ht.confidence ?? 'low'); }
@@ -164,7 +170,81 @@ export function readinessScore(day: DayKey, i: { hrv: Map<DayKey, number>; hrvTo
   let conf: Confidence = comps.length === 3 ? 'high' : comps.length === 2 ? 'medium' : 'low';
   if (estimated) conf = minConf(conf, worst, 'medium');
   return { kind: 'readiness', day, value: value !== undefined ? round1(value) : undefined, components: comps, inputsUsed: used, missingInputs: missing,
-    confidence: conf, isEstimated: estimated, extras: {} };
+    confidence: conf, isEstimated: estimated, extras };
+}
+
+// ── Live readiness (see LiveReadiness.swift for the sources) ────────────
+
+export interface EffortSession { start: number; end: number; effort: number; isGuess?: boolean }
+export interface FoodIntake { time: number; carbs: number; protein: number }
+const HOUR = 3600_000;
+const tauFor = (hardness: number) => (24 + 24 * clamp(hardness, 0, 1)) / 3;
+
+export function sleepPressure(wake: number, now: number, naps: [number, number][]): number {
+  let p = 0, t = wake;
+  const awake = (until: number) => { p = 1 - (1 - p) * Math.exp(-Math.max(0, until - t) / HOUR / 18.2); };
+  for (const [a, b] of [...naps].sort((x, y) => x[0] - y[0])) {
+    if (b <= t || a >= now) continue;
+    const start = Math.max(a, t), end = Math.min(b, now);
+    awake(start);
+    p *= Math.exp(-(end - start) / HOUR / 4.2);
+    t = end;
+  }
+  awake(now);
+  return p;
+}
+
+function impulses(hr: HRPoint[], sessions: EffortSession[], profile: HRProfile | undefined, from: number, to: number) {
+  const out: { time: number; load: number; tau: number }[] = [];
+  const pts = hr.filter((p) => p.time >= from && p.time <= to).sort((a, b) => a.time - b.time);
+  if (profile) {
+    const [k1, k2] = coeff(profile);
+    for (let i = 1; i < pts.length; i++) {
+      const dt = Math.min(5, (pts[i].time - pts[i - 1].time) / 60_000);
+      const x = hrr(profile, (pts[i].bpm + pts[i - 1].bpm) / 2);
+      if (dt > 0 && x >= 0.25) out.push({ time: pts[i].time, load: dt * x * k1 * Math.exp(k2 * x), tau: tauFor((x - 0.6) / 0.25) });
+    }
+  }
+  for (const s of sessions) {
+    if (s.end <= from || s.start >= to) continue;
+    const end = Math.min(s.end, to), minutes = (end - Math.max(s.start, from)) / 60_000;
+    if (minutes <= 0) continue;
+    const readings = pts.filter((p) => p.time >= s.start && p.time <= end).length;
+    if (s.isGuess && profile && readings >= minutes / 10) continue;
+    const counted = out.filter((i) => i.time > s.start && i.time <= end).reduce((t, i) => t + i.load, 0);
+    const extra = minutes * s.effort * 0.25 - counted;
+    if (extra > 0) out.push({ time: end, load: extra, tau: tauFor((s.effort - 4) / 4) });
+  }
+  return out;
+}
+
+export function liveReadiness(morning: ScoreResult, i: { dayStart: number; wake?: number; now: number; hr: HRPoint[]; sessions: EffortSession[];
+  food: FoodIntake[]; weightKg?: number; naps: [number, number][]; loadHistory: Map<DayKey, number>; profile?: HRProfile }): ScoreResult {
+  const base = morning.value;
+  if (base === undefined) return morning;
+  const from = Math.max(i.wake ?? i.dayStart, i.dayStart), kg = i.weightKg ?? 75;
+  const loads = [...Array(28).keys()].map((k) => i.loadHistory.get(addDays(morning.day, -k - 1))).filter((v): v is number => v !== undefined);
+  const usual = loads.length >= 7 ? Math.max(40, mean(loads)) : 60;
+  let plain = 0, fed = 0;
+  for (const x of impulses(i.hr, i.sessions, i.profile, from, i.now)) {
+    const left = (x.load / usual) * Math.exp(-(i.now - x.time) / HOUR / x.tau);
+    const eaten = i.food.filter((f) => f.time >= x.time && f.time <= i.now);
+    const total = (k: 'carbs' | 'protein') => eaten.reduce((t, f) => t + f[k], 0);
+    const refueled = (Math.min(1, total('carbs') / (1.2 * kg)) + Math.min(1, total('protein') / (0.3 * kg))) / 2;
+    plain += left;
+    fed += left * (1 - 0.2 * refueled);
+  }
+  const effect = (l: number) => 0.5 * (1 - Math.exp(-l / 2));
+  const awake = i.wake !== undefined ? 0.25 * sleepPressure(i.wake, Math.max(i.wake, i.now), i.naps) : 0;
+  const afterTraining = base * (1 - effect(fed)), value = afterTraining * (1 - awake);
+  const used = [...morning.inputsUsed], missing = [...morning.missingInputs];
+  const extras: Record<string, number> = { ...morning.extras, morning: base, training: round1(base * effect(plain)),
+    refuel: round1(base * (effect(plain) - effect(fed))), awake: round1(afterTraining - value) };
+  if (i.wake !== undefined) { extras.hoursAwake = round1(Math.max(0, i.now - i.wake) / HOUR); used.push('Time awake'); } else missing.push('Time you woke up');
+  if (i.hr.length) used.push('Heart rate since waking'); else missing.push('Daytime heart rate');
+  if (i.sessions.length) used.push('Logged workouts');
+  if (i.food.length) used.push('Food since training');
+  return { ...morning, value: round1(value), extras, inputsUsed: used, missingInputs: missing };
 }
 
 // ── Strain ──────────────────────────────────────────────────────────────
@@ -314,6 +394,7 @@ export interface ScoreInputs {
   day: DayKey; zone: Zone; hrvBySource: Record<string, Map<DayKey, number>>; preferredHRVSource?: string; restingHR: Map<DayKey, number>;
   nights: Map<DayKey, SleepNight>; sleepGoalMinutes: number; heartRate: HRPoint[]; steps: [number, number][]; workouts: [number, number][];
   loadHistory: Map<DayKey, number>; age?: number; sex: HRProfile['sex']; observedMaxHR?: number; now: number;
+  sessions?: EffortSession[]; food?: FoodIntake[]; weightKg?: number;
 }
 
 export function hrvSource(i: ScoreInputs): string | undefined {
@@ -340,7 +421,7 @@ export function computeAll(i: ScoreInputs): Record<ScoreKind, ScoreResult> {
   const hrv = (src ? i.hrvBySource[src] : undefined) ?? new Map<DayKey, number>();
   const hrvFill = hrv.has(d) ? undefined : fillDaily(hrv, d, d).get(d);
   const rhrFill = i.restingHR.has(d) ? undefined : fillDaily(i.restingHR, d, d).get(d);
-  const readiness = readinessScore(d, { hrv, hrvTodayFilled: hrvFill, rhr: i.restingHR, rhrTodayFilled: rhrFill, sleep: sleep.value === undefined ? undefined : sleep });
+  const morning = readinessScore(d, { hrv, hrvTodayFilled: hrvFill, rhr: i.restingHR, rhrTodayFilled: rhrFill, sleep: sleep.value === undefined ? undefined : sleep });
   const prof = profileFor(i);
   const strain = strainScore(d, i.heartRate, prof, i.loadHistory);
   const dayStart = dayStartMs(d, i.zone);
@@ -349,8 +430,10 @@ export function computeAll(i: ScoreInputs): Record<ScoreKind, ScoreResult> {
   const end = Math.min(i.now, dayStartMs(addDays(d, 1), i.zone));
   const naps = [...i.nights.values()].filter((n) => n.day === d).flatMap((n) => n.segments).filter((s) => s.start >= wake).map((s) => [s.start, s.end] as [number, number]);
   const slots = energySlots(Math.max(wake, dayStart), end, i.heartRate, i.steps, i.workouts, naps);
-  const hrvSub = readiness.components.find((c) => c.name === 'HRV')?.score;
+  const hrvSub = morning.extras.hrvLastNight as number | undefined;
   const energy = energyScore(d, sleep.value === undefined ? undefined : sleep, hrvSub, slots, prof);
+  const readiness = liveReadiness(morning, { dayStart, wake: night ? wake : undefined, now: end, hr: i.heartRate, sessions: i.sessions ?? [], food: i.food ?? [],
+    weightKg: i.weightKg, naps, loadHistory: i.loadHistory, profile: prof });
   return { sleep, readiness, strain, energy };
 }
 

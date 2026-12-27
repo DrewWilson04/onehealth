@@ -2,8 +2,8 @@ import SwiftUI
 import PulseCore
 import PulseKit
 
-/// Today has two sides, picked with the bar under the title. Overview: streak,
-/// readiness, suggestions, last night, key numbers and trends. Nutrition: food
+/// Today has two sides, picked with the bar under the title. The streak
+/// is a circle by the title. Overview: readiness, suggestions, last night, key numbers and trends. Nutrition: food
 /// and drink against the user's goals.
 struct TodayView: View {
     enum Page: String, CaseIterable, Identifiable {
@@ -17,6 +17,7 @@ struct TodayView: View {
     @Environment(IngestionStatus.self) private var status
     @Environment(SettingsStore.self) private var settings
     @State private var model = TodayModel()
+    @Environment(\.isActiveTab) private var isActive
     @State private var editingTiles = false
     @State private var gym = GymStore.shared
     @State private var addingDetails = false
@@ -31,7 +32,12 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 16) {
                     versionLabel
-                    ScreenTitle(title: "Today") { if !gym.needingDetails.isEmpty { detailsButton } }
+                    ScreenTitle(title: "Today") {
+                        HStack(spacing: 10) {
+                            StreakCircle(streak: services.consistency)
+                            if !gym.needingDetails.isEmpty { detailsButton }
+                        }
+                    }
                     PageBar(pages: Page.allCases, selection: $page) { $0.title }
                 }
                 switch page {
@@ -50,6 +56,12 @@ struct TodayView: View {
         }
         .loadWhenActive("\(status.dataRevision)-\(settings.revision)-\(gym.revision)-\(tiles.map(\.rawValue))") {
             await model.load(services: services, tiles: tiles)
+        }
+        .task(id: isActive) {
+            while isActive, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(300))
+                if !Task.isCancelled { await services.refreshStaleScores() }
+            }
         }
         .sheet(isPresented: $editingTiles) { NavigationStack { TilesSettingsView(isSheet: true) } }
         .sheet(isPresented: $addingDetails) { AddDetailsView() }
@@ -72,10 +84,7 @@ struct TodayView: View {
     }
 
     @ViewBuilder private var overview: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            StreakCard(streak: services.consistency)
-            if status.isBackfilling || status.phase == .paused { BackfillBanner() }
-        }
+        if status.isBackfilling || status.phase == .paused { BackfillBanner() }
         if model.loaded && !model.hasAnyData && !status.isBackfilling {
             noData
         } else {
@@ -194,7 +203,11 @@ struct TodayView: View {
         }
         if let n = model.lastNight { parts.append("you slept \(Fmt.duration(minutes: n.asleepMinutes))") }
         let s = parts.joined(separator: " and ")
-        return s.isEmpty ? r.label : s.prefix(1).uppercased() + s.dropFirst() + "."
+        let morning = s.isEmpty ? r.label : s.prefix(1).uppercased() + s.dropFirst() + "."
+        guard let start = r.extras["morning"], let now = r.value, start - now >= 3 else { return morning }
+        let trained = (r.extras["training"] ?? 0) - (r.extras["refuel"] ?? 0), awake = r.extras["awake"] ?? 0
+        let why = trained >= 2 && awake >= 2 ? "training and time awake" : trained > awake ? "training" : "time awake"
+        return morning + " Down from \(Int(start.rounded())) this morning with \(why)."
     }
 
     // MARK: Suggestions

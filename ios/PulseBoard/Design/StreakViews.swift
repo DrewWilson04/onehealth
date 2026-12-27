@@ -12,6 +12,38 @@ struct StreakLabel: View {
     }
 }
 
+/// Streak as a small circle for a screen's header: a flame with the number of
+/// days inside it. Tapping it shows the full card.
+struct StreakCircle: View {
+    let streak: StreakInfo?
+    @State private var showing = false
+
+    private var days: Int { streak?.current ?? 0 }
+
+    var body: some View {
+        Button { showing = true } label: {
+            Image(systemName: "flame.fill").font(.system(size: 31)).foregroundStyle(days > 0 ? Midnight.energy : Midnight.track)
+                .overlay {
+                    // Sits in the widest part of the flame, dark on orange.
+                    Text("\(days)").font(.system(size: days > 99 ? 9 : 12, weight: .black, design: .rounded))
+                        .foregroundStyle(days > 0 ? Midnight.background : Midnight.secondary)
+                        .offset(y: 6)
+                }
+                .frame(width: 44, height: 44)
+                .background(Midnight.card, in: Circle())
+                .overlay(Circle().strokeBorder(streak?.metCurrentPeriod == true ? Midnight.energy : Midnight.cardBorder, lineWidth: streak?.metCurrentPeriod == true ? 2 : 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Streak: \(days) \(days == 1 ? "day" : "days")")
+        .accessibilityHint("Shows the last seven days")
+        .popover(isPresented: $showing) {
+            StreakCard(streak: streak).frame(width: 330).padding(12)
+                .background(Midnight.sheet)
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+}
+
 /// Days of consistency with the last seven days underneath.
 struct StreakCard: View {
     let streak: StreakInfo?

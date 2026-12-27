@@ -52,6 +52,15 @@ export function ScoreDetail({ kind }: { kind: ScoreKind }) {
           {[1, 2, 3, 4, 5].map((z) => r.extras[`zone${z}`] >= 1 && <div className="row" key={z}><span>Zone {z}</span><span>{Math.round(r.extras[`zone${z}`])} min</span></div>)}
         </section>
       )}
+      {kind === 'readiness' && r.extras.morning !== undefined && (
+        <section className="panel">
+          <h2 style={{ marginTop: 0 }}>Since you woke up</h2>
+          <div className="row"><span>This morning</span><span>{Math.round(r.extras.morning)}</span></div>
+          <div className="row"><span>Training</span><span>−{r.extras.training.toFixed(1)}</span></div>
+          {r.extras.refuel >= 0.1 && <div className="row"><span>Food after training</span><span>+{r.extras.refuel.toFixed(1)}</span></div>}
+          <div className="row"><span>Time awake{r.extras.hoursAwake !== undefined ? ` (${Math.round(r.extras.hoursAwake)} h)` : ''}</span><span>−{r.extras.awake.toFixed(1)}</span></div>
+        </section>
+      )}
       {r.components.length > 0 && (
         <section className="panel">
           <h2 style={{ marginTop: 0 }}>What went into it</h2>
